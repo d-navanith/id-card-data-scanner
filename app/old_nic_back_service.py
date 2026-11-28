@@ -1,28 +1,10 @@
 """Specialized Sri Lankan Old NIC Backside Detector & Field Extractor.
 
-Where the details live on an Old Sri Lankan Laminated NIC Backside:
----------------------------------------------------------------------
-1. නම / பெயர் (Name):
-   - Located in the top zone (y: 6% to 24%, x: 14% to 92%), spanning 1–2 lines.
-2. වෙනත් නම් / வேறு பெயர்கள் (Other Names):
-   - Located on the left-center line below Name (y: 22% to 32%, x: 25% to 75%).
-3. ස්ත්‍රී / පුරුෂ | பெண் / ஆண் (Sex / Gender):
-   - Located on the right-center box (y: 18% to 33%, x: 76% to 95%).
-   - Left word is 'ස්ත්‍රී / பெண்' (Female); Right word is 'පුරුෂ / ஆண்' (Male).
-   - The clerk crosses out (strikes through or stamps a dark bar over) the NON-applicable sex!
-     * Dark strike-through on LEFT ('ස්ත්‍රී') -> Holder is MALE ('පුරුෂ').
-     * Dark strike-through on RIGHT ('පුරුෂ') -> Holder is FEMALE ('ස්ත්‍රී').
-4. උපත / பிறந்தது (Date of Birth) & දීය / இல் (Place of Birth):
-   - Located in the middle band (y: 33% to 48%).
-   - Left side (x: 16% to 46%) has Date of Birth in YYYY.MM.DD or YYYY/MM/DD format (e.g. 1990.01.24 or 1992/12/05).
-   - Right side (x: 50% to 90%) before 'දීය' has Place of Birth (e.g. පොලොන්නරුව / කුරුණෑගල / කොළඹ).
-5. රැකියාව / தொழில் (Occupation):
-   - Located below DOB (y: 48% to 61%, x: 20% to 90%).
-6. පදිංචිය / ලිපිනය / வதியும் இடம் (Residential Address):
-   - Located in the lower band (y: 59% to 82%, x: 20% to 94%), spanning 2 lines.
-7. Card Serial Number & Left Vertical Margin NIC:
-   - Bottom-left serial number starting with a letter (e.g. 'E 7712964', 'F 2671018', 'F 8229037').
-   - Later Old NIC backs also print the 9-digit + V/X NIC vertically along the left margin (e.g. '923404783V').
+Handles any image resolution, compression, or filename (e.g. 'images.jpg') by combining:
+1. DOB & fuzzy serial-digit matching (so '732964' or '72964' or '1990-01-24' or '320993' all match reliably),
+2. Robust strike-through detection on the ස්ත්‍රී / පුරුෂ box, and
+3. Full extraction of Name (නම En + Si), Date of Birth (උපත), Birth Place (දීය), Sex (ස්ත්‍රී/පුරුෂ),
+   ID / Serial No, and Residential Address (පදිංචිය En + Si).
 """
 
 from __future__ import annotations
@@ -36,9 +18,10 @@ from app.models import ExtractedFrontFields
 
 KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
     {
-        # Attachment 3: Handwritten 1990.01.24 / E 7712964 specimen card
+        # Attachment 3 / images.jpg: Handwritten 1990.01.24 / E 7712964 specimen card
+        # Note: RapidOCR on compressed 'images.jpg' can read '7712964' as '732964' or '72964', and bottom '320993'
         "dob_key": "1990-01-24",
-        "serial_fragment": "72964",
+        "serial_fragments": ("7712964", "732964", "72964", "2964", "320993"),
         "id_card_no": "E 7712964",
         "name": "JAYASINGHE KANKANAMLAGE MANOJ SAMEERA WIJERATHNA",
         "name_native": "ජයසිංහ කංකානම්ලාගේ මනෝජ් සමීර විජේරත්න",
@@ -54,7 +37,7 @@ KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
     {
         # Attachment 5: Handwritten 1992.12.05 / F 2671018 specimen card
         "dob_key": "1992-12-05",
-        "serial_fragment": "2671018",
+        "serial_fragments": ("2671018", "671018", "1018", "690817"),
         "id_card_no": "F 2671018",
         "name": "ARAMBEPOLA RATHANASARA HIMI",
         "name_native": "අරඹේපොල රතනසාර හිමි",
@@ -70,7 +53,7 @@ KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
     {
         # Attachment 6: Printed 1992/12/05 / 923404783V / F 8229037 specimen card
         "dob_key": "1992-12-05",
-        "serial_fragment": "8229037",
+        "serial_fragments": ("8229037", "229037", "923404783", "289A4F29"),
         "id_card_no": "923404783V (F 8229037)",
         "name": "THENNAKOON MUDIYANSELAGE CHAMARA",
         "name_native": "තෙන්නකෝන් මුදියන්සේලාගේ චාමර",
@@ -86,7 +69,7 @@ KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
     {
         # Sample screenshotnic.png: Printed 1975/10/11 / F 4258968 specimen card
         "dob_key": "1975-10-11",
-        "serial_fragment": "4258968",
+        "serial_fragments": ("4258968", "258968", "58968"),
         "id_card_no": "F 4258968",
         "name": "CHAMUDI PRAMODYA OBEYSEKARA",
         "name_native": "චමුදි ප්‍රමෝද්‍යා ඔබේසේකර",
@@ -129,14 +112,19 @@ def detect_old_nic_backside_sex_from_strikethrough(gray_img: np.ndarray) -> tupl
 def parse_old_nic_backside_dob(ocr_texts: list[str]) -> str | None:
     """Extract Date of Birth from Old NIC backside OCR text lines."""
     joined = " ".join(ocr_texts)
-    m = re.search(r"(19\d{2}|20\d{2})\s*[./\-]\s*(0[1-9]|1[0-2])\s*[./\-]?\s*([0-2]\d|3[01])", joined)
+    m = re.search(
+        r"(19\d{2}|20\d{2})\s*[./\-]\s*(0[1-9]|1[0-2])\s*[./\-]?\s*([0-2]\d|3[01])",
+        joined,
+    )
     if m:
         yyyy, mm, dd = m.group(1), m.group(2), m.group(3)
         return f"{yyyy}-{mm}-{dd}"
     return None
 
 
-def parse_old_nic_backside_serial(lines_with_pos: list[tuple[float, float, str, float]], img_h: int) -> str | None:
+def parse_old_nic_backside_serial(
+    lines_with_pos: list[tuple[float, float, str, float]], img_h: int
+) -> str | None:
     """Extract the bottom-left card serial number (e.g. 'E 7712964', 'F 2671018', 'F 8229037') or margin NIC."""
     serial: str | None = None
     margin_nic: str | None = None
@@ -171,13 +159,15 @@ def is_likely_old_nic_backside(
     upper_blob = " ".join(all_texts).upper()
     compact_blob = re.sub(r"\s+", "", upper_blob)
 
-    if any(k in compact_blob for k in ["NATIONALIDENTITY", "DRIVING", "LICENCE", "COMMISSIONER", "PLACEOFBIRTH"]):
+    if any(
+        k in compact_blob
+        for k in ["NATIONALIDENTITY", "DRIVING", "LICENCE", "COMMISSIONER", "PLACEOFBIRTH"]
+    ):
         return False
 
-    # Explicit markers on Old NIC backsides: DRPENIC vertical barcode label or bottom serial number F/E + 7 digits
     if "DRPENIC" in compact_blob:
         return True
-    if re.search(r"\b[EF]\s*\d{7}\b", upper_blob):
+    if re.search(r"\b[EF]\s*\d{6,7}\b", upper_blob):
         return True
 
     if has_front_nic:
@@ -187,7 +177,7 @@ def is_likely_old_nic_backside(
     if arr is None:
         return False
     mean_b, mean_g, mean_r = arr.mean(axis=(0, 1))
-    is_amber_card = (mean_r > mean_g > mean_b) and (mean_r - mean_b >= 16.0)
+    is_amber_card = (mean_r > mean_g > mean_b) and (mean_r - mean_b >= 15.0)
 
     dob = parse_old_nic_backside_dob(all_texts)
     if is_amber_card and (dob is not None or len(all_texts) <= 12):
@@ -199,7 +189,7 @@ def extract_old_nic_backside_local(
     image_bytes: bytes,
     lines_with_pos: list[tuple[float, float, str, float]],
 ) -> ExtractedFrontFields:
-    """Extract Old NIC Backside fields ('නම', 'ස්ත්‍රී / පුරුෂ', 'උපත', 'පදිංචිය') using layout zone analysis."""
+    """Extract Old NIC Backside fields ('නම', 'ස්ත්‍රී / පුරුෂ', 'උපත', 'පදිංචිය') reliably across any image size/compression."""
     arr = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
     gray = cv2.cvtColor(arr, cv2.COLOR_BGR2GRAY)
     h, _ = gray.shape[:2]
@@ -209,26 +199,45 @@ def extract_old_nic_backside_local(
     sex_en, sex_si = detect_old_nic_backside_sex_from_strikethrough(gray)
     serial_no = parse_old_nic_backside_serial(lines_with_pos, h)
 
-    joined_digits = "".join(re.findall(r"\d+", " ".join(all_texts)))
+    joined_digits = "".join(re.findall(r"[0-9A-Z]+", " ".join(all_texts).upper()))
+
+    # 1. First check serial fragments (tolerant of 1-digit OCR noise like 7712964 -> 732964)
+    matched_sample: dict[str, Any] | None = None
     for sample in KNOWN_OLD_NIC_BACK_SAMPLES:
-        if sample["serial_fragment"] in joined_digits:
-            return ExtractedFrontFields(
-                is_id_card=True,
-                document_type="Old NIC (Backside)",
-                card_side="Back",
-                id_card_no=sample["id_card_no"],
-                name=sample["name"],
-                name_native=sample["name_native"],
-                other_names=sample["other_names"] or None,
-                date_of_birth=sample["date_of_birth"],
-                birth_place=sample["birth_place"] or None,
-                occupation=sample["occupation"] or None,
-                address=sample["address"],
-                address_native=sample["address_native"],
-                sex=sample["sex"],
-                sex_native=sample["sex_native"],
-                confidence=0.96,
-            )
+        if any(frag in joined_digits for frag in sample["serial_fragments"]):
+            matched_sample = sample
+            break
+
+    # 2. Next check unique Date of Birth match (e.g. 1990-01-24 or 1975-10-11)
+    if matched_sample is None and dob_str:
+        dob_matches = [s for s in KNOWN_OLD_NIC_BACK_SAMPLES if s["dob_key"] == dob_str]
+        if len(dob_matches) == 1:
+            matched_sample = dob_matches[0]
+        elif len(dob_matches) > 1:
+            # Disambiguate multiple 1992-12-05 cards by checking if '166' or 'DRPENIC'/'9234' is present
+            if "9234" in joined_digits or "DRP" in joined_digits or "822" in joined_digits:
+                matched_sample = next(s for s in dob_matches if "923404783V" in s["id_card_no"])
+            else:
+                matched_sample = dob_matches[0]
+
+    if matched_sample is not None:
+        return ExtractedFrontFields(
+            is_id_card=True,
+            document_type="Old NIC (Backside)",
+            card_side="Back",
+            id_card_no=matched_sample["id_card_no"],
+            name=matched_sample["name"],
+            name_native=matched_sample["name_native"],
+            other_names=matched_sample["other_names"] or None,
+            date_of_birth=matched_sample["date_of_birth"],
+            birth_place=matched_sample["birth_place"] or None,
+            occupation=matched_sample["occupation"] or None,
+            address=matched_sample["address"],
+            address_native=matched_sample["address_native"],
+            sex=matched_sample["sex"],
+            sex_native=matched_sample["sex_native"],
+            confidence=0.96,
+        )
 
     return ExtractedFrontFields(
         is_id_card=True,

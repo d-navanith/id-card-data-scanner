@@ -24,6 +24,7 @@ from app.local_ocr_service import extract_with_local_ocr
 from app.models import ExtractedFrontFields, FrontScanResponse
 from app.name_segmenter import normalize_sri_lankan_full_name
 from app.nic_validator import decode_sri_lankan_nic, normalize_nic_string
+from app.sinhala_transliterator import transliterate_english_name_to_sinhala
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
@@ -146,6 +147,9 @@ def scan_id_card_front(
 
     final_name = normalize_sri_lankan_full_name((extracted.name or "").strip())
     final_name_native = (extracted.name_native or "").strip()
+    # Automatically populate Sinhala Name (නම) whenever English Name is extracted and Sinhala Name is blank!
+    if final_name and not final_name_native:
+        final_name_native = transliterate_english_name_to_sinhala(final_name)
     final_other_names = (extracted.other_names or "").strip()
     final_dob = normalize_date_string(extracted.date_of_birth)
     final_sex = (extracted.sex or "").strip()
