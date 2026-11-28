@@ -1,4 +1,4 @@
-"""Pydantic schemas for ID Card Front, Smart NIC Backside & Old NIC Backside Extraction."""
+"""Pydantic schemas for ID Card Front, Backside & Combined (Front + Back) Extraction."""
 
 from __future__ import annotations
 
@@ -7,31 +7,33 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ExtractedFrontFields(BaseModel):
-    """Structured output schema for Front side, Smart NIC Backside, and Old NIC Backside of a Sri Lankan ID card."""
+    """Structured output schema for Front side, Backside, or Combined (Front + Back) Sri Lankan ID card."""
 
     model_config = ConfigDict(extra="forbid")
 
     is_id_card: bool = Field(
-        description="True if the image is a Sri Lankan National Identity Card (Old NIC Front/Back or Smart NIC Front/Back) or Driving Licence."
+        description="True if the image is a Sri Lankan National Identity Card (Old NIC or Smart NIC) or Driving Licence."
     )
     document_type: Literal[
         "Smart NIC",
         "Smart NIC (Backside)",
+        "Smart NIC (Front & Back)",
         "Old NIC",
         "Old NIC (Backside)",
+        "Old NIC (Front & Back)",
         "Driving Licence",
         "Unknown",
     ] = Field(
         default="Unknown",
         description="Type of Sri Lankan ID card detected in the image."
     )
-    card_side: Literal["Front", "Back", "Unknown"] = Field(
+    card_side: Literal["Front", "Back", "Both", "Unknown"] = Field(
         default="Front",
-        description="Whether this image shows the Front side or Back side of the ID card."
+        description="Detected side(s): 'Front' (front side only), 'Back' (back side only), or 'Both' (when both front and back appear in one image/PDF)."
     )
     id_card_no: str | None = Field(
         default=None,
-        description="The Sri Lankan NIC / ID card number or serial number if visible (e.g. 200285701548, 923404783V, F9G06M24 - N, or E 7712964)."
+        description="The Sri Lankan NIC / ID card number or serial number if visible."
     )
     name: str | None = Field(
         default=None,
@@ -51,23 +53,23 @@ class ExtractedFrontFields(BaseModel):
     )
     birth_place: str | None = Field(
         default=None,
-        description="Place of birth (උපන් ස්ථානය / பிறப்பிடம் / දීය) in Sinhala and/or English if visible on a Smart NIC Backside or Old NIC Backside, otherwise null."
+        description="Place of birth (උපන් ස්ථානය / பிறப்பிடம் / දීය) in Sinhala and/or English if visible on a Backside, otherwise null."
     )
     date_of_issue: str | None = Field(
         default=None,
-        description="Date of issue (නිකුත් කළ දිනය / வழங்கப்பட்ட திகதி) normalized to YYYY-MM-DD if visible on a Smart NIC Backside or Front, otherwise null."
+        description="Date of issue (නිකුත් කළ දිනය / வழங்கப்பட்ட திகதி) normalized to YYYY-MM-DD if visible, otherwise null."
     )
     occupation: str | None = Field(
         default=None,
-        description="Occupation / Profession (රැකියාව / தொழில்) in Sinhala and/or English if visible on an Old NIC backside, otherwise null."
+        description="Occupation / Profession (රැකියාව / தொழில்) if visible on an Old NIC backside, otherwise null."
     )
     address: str | None = Field(
         default=None,
-        description="Residential Address (ලිපිනය / පදිංචිය / முகவரி) in English if visible on the card, otherwise null."
+        description="Residential Address (ලිපිනය / පදිංචිය / முகவரி) in English if visible on the Backside, otherwise null."
     )
     address_native: str | None = Field(
         default=None,
-        description="Residential Address (ලිපිනය / පදිංචිය) in original Sinhala or Tamil script if visible on the card, otherwise null."
+        description="Residential Address (ලිපිනය / පදිංචිය) in original Sinhala or Tamil script if visible on the Backside, otherwise null."
     )
     sex: Literal["Male", "Female"] | None = Field(
         default=None,
@@ -100,7 +102,7 @@ class NICDecodeResult(BaseModel):
 
 
 class FrontScanResponse(BaseModel):
-    """Complete API response for an ID card scan (Front Side, Smart NIC Backside, and Old NIC Backside)."""
+    """Complete API response for an ID card scan (Front, Back, or Both)."""
 
     success: bool = True
     document_type: str = "Unknown"

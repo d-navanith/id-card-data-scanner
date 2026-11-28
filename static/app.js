@@ -1,14 +1,29 @@
 /**
  * Frontend controller for the Sri Lanka ID Card Data Scanner.
- * Supports both:
- * 1. Front Side ID Cards (Smart NIC, Old NIC Front, Driving Licence) -> Name, Date of Birth, Sex, ID Card No
- * 2. Old NIC Backside ("නම, ස්ත්‍රී / පුරුෂ, උපත, පදිංචිය") -> Name (En + Si), DOB + Birth Place, Sex (En + Si), Serial No, Address (En + Si)
+ *
+ * Automatic Side Detection & Filtering:
+ * 1. Front Side Uploaded ("Front"):
+ *    - Automatically detects Front side and filters/shows ONLY Front-side data
+ *      (Name, Date of Birth, Sex, ID Card No).
+ * 2. Backside Uploaded ("Back"):
+ *    - Smart NIC Backside: Filters/shows ONLY Smart NIC Backside data
+ *      (Address En/Si, Birth Place, Date of Issue, Serial Code).
+ *    - Old NIC Backside: Shows Old NIC Backside data
+ *      (Name නම, Sex ස්ත්‍රී/පුරුෂ, DOB උපත, Birth Place දීය, Address පදිංචිය, Serial No).
+ * 3. Both Sides in One PNG / JPG / PDF ("Both"):
+ *    - Automatically detects Front & Back combined and displays ALL Front + Backside details!
+ * 4. Expanded Table View:
+ *    - Includes all Front & Backside columns (Side/Type, Name, DOB, Birth Place, Sex, ID Card No, Date of Issue, Address),
+ *      supports inline editing, "+ Add Empty Row", and "Merge Last Front + Back Row".
  */
 
 const state = {
   currentFile: null,
   currentSampleId: null,
   rotation: 0,
+  detectedSide: "Both", // "Front" | "Back" | "Both"
+  detectedDocType: "Unknown",
+  sideFilterMode: "auto", // "auto" | "Front" | "Back" | "Both"
   rows: [],
   hasEnvKey: false,
 };
@@ -27,8 +42,19 @@ const rescanBtn = document.getElementById("rescanBtn");
 const scanOverlay = document.getElementById("scanOverlay");
 
 const docTypeBadge = document.getElementById("docTypeBadge");
+const detectedSidePill = document.getElementById("detectedSidePill");
 const warningsBox = document.getElementById("warningsBox");
 
+// Field Blocks for Side-Specific Filtering
+const blockName = document.getElementById("blockName");
+const blockDob = document.getElementById("blockDob");
+const blockBirthPlace = document.getElementById("blockBirthPlace");
+const blockSex = document.getElementById("blockSex");
+const blockIdNo = document.getElementById("blockIdNo");
+const subBlockDateOfIssue = document.getElementById("subBlockDateOfIssue");
+const bottomRightAddressCard = document.getElementById("bottomRightAddressCard");
+
+// Inputs
 const fieldName = document.getElementById("fieldName");
 const fieldNameNative = document.getElementById("fieldNameNative");
 const fieldDob = document.getElementById("fieldDob");
@@ -53,6 +79,8 @@ const addToSheetQueueBtn = document.getElementById("addToSheetQueueBtn");
 
 const sheetTableBody = document.getElementById("sheetTableBody");
 const rowCountLabel = document.getElementById("rowCountLabel");
+const addBlankRowBtn = document.getElementById("addBlankRowBtn");
+const mergeLastFrontBackBtn = document.getElementById("mergeLastFrontBackBtn");
 const copyAllRowsBtn = document.getElementById("copyAllRowsBtn");
 const copyAllWithHeadersBtn = document.getElementById("copyAllWithHeadersBtn");
 const downloadCsvBtn = document.getElementById("downloadCsvBtn");
@@ -103,6 +131,7 @@ async function initApp() {
     state.hasEnvKey = false;
   }
   updateApiKeyBadge();
+  applySideFilterUI();
   renderSheetTable();
 }
 
@@ -121,11 +150,65 @@ function updateApiKeyBadge() {
 apiKeyInput.addEventListener("input", () => {
   localStorage.setItem("sl_id_scanner_gemini_key", apiKeyInput.value.trim());
   updateApiKeyBadge();
-  renderSheetTable();
 });
+
+// Determine effective side filter ("Front", "Back", or "Both")
+function getEffectiveSideView() {
+  if (state.sideFilterMode !== "auto") {
+    return state.sideFilterMode;
+  }
+  return state.detectedSide || "Both";
+}
+
+// Side Filter Toggle Buttons
+document.querySelectorAll("[data-side-filter]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.sideFilterMode = btn.getAttribute("data-side-filter") || "auto";
+    document.querySelectorAll("[data-side-filter]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    applySideFilterUI();
+    updateTextSummaryBlock();
+  });
+});
+
+function applySideFilterUI() {
+  const effectiveSide = getEffectiveSideView();
+  const isSmartBackOnly =
+    effectiveSide === "Back" && state.detectedDocType === "Smart NIC (Backside)";
+
+  // Update the status pill explaining which side was detected and filtered
+  if (effectiveSide === "Front") {
+    detectedSidePill.textContent = "Front Side Detected — Filtering Front Data Only (Name, DOB, Sex, ID No)";
+    detectedSidePill.className = "side-pill side-pill-front";
+  } else if (effectiveSide === "Back") {
+    if (isSmartBackOnly) {
+      detectedSidePill.textContent = "Smart NIC Backside Detected — Filtering Backside Data Only (Address, Issue Date, Birth Place, Serial)";
+    } else {
+      detectedSidePill.textContent = "Old NIC Backside Detected — Showing Backside Data (නම, ස්ත්‍රී/පුරුෂ, උපත, පදිංචිය)";
+    }
+    detectedSidePill.className = "side-pill side-pill-back";
+  } else {
+    detectedSidePill.textContent = "Front & Back Combined — Showing All ID Card Details";
+    detectedSidePill.className = "side-pill side-pill-both";
+  }
+
+  // Filter visibility/active state of each field block based on side:
+  // 1. When FRONT ONLY: Hide/dim Backside-only blocks (Birth Place, Date of Issue, Address)
+  const hideBackFields = effectiveSide === "Front";
+  blockBirthPlace.classList.toggle("field-filtered-out", hideBackFields);
+  subBlockDateOfIssue.classList.toggle("field-filtered-out", hideBackFields);
+  bottomRightAddressCard.classList.toggle("field-filtered-out", hideBackFields);
+
+  // 2. When SMART NIC BACKSIDE ONLY: Dim Front-only blocks (Name, Date of Birth, Sex)
+  blockName.classList.toggle("field-filtered-out", isSmartBackOnly);
+  blockDob.classList.toggle("field-filtered-out", isSmartBackOnly);
+  blockSex.classList.toggle("field-filtered-out", isSmartBackOnly);
+}
 
 function getCurrentFields() {
   return {
+    side: state.detectedSide || "Front",
+    document_type: state.detectedDocType || "Smart NIC",
     name: fieldName.value.trim(),
     name_native: fieldNameNative.value.trim(),
     date_of_birth: fieldDob.value.trim(),
@@ -138,13 +221,29 @@ function getCurrentFields() {
   };
 }
 
-function formatTsvRow(f) {
+function formatTsvRow(f, respectSideFilter = false) {
+  const effectiveSide = getEffectiveSideView();
   const displayName = f.name || f.name_native || "";
-  const displayAddress = f.address_native || f.address || "";
-  if (displayAddress) {
-    return `${displayName}\t${f.date_of_birth}\t${f.sex}\t${f.id_card_no}\t${displayAddress}`;
+  const displayAddress = f.address || f.address_native || "";
+
+  if (respectSideFilter && effectiveSide === "Front") {
+    // Strictly Front-side columns only
+    return `${displayName}\t${f.date_of_birth}\t${f.sex}\t${f.id_card_no}`;
   }
-  return `${displayName}\t${f.date_of_birth}\t${f.sex}\t${f.id_card_no}`;
+  if (respectSideFilter && effectiveSide === "Back" && f.document_type === "Smart NIC (Backside)") {
+    // Strictly Smart NIC Backside columns only
+    return `${f.id_card_no}\t${f.date_of_issue}\t${f.birth_place}\t${displayAddress}`;
+  }
+  // Full row for Table View / Combined Front + Back
+  return [
+    displayName,
+    f.date_of_birth,
+    f.birth_place || "",
+    f.sex,
+    f.id_card_no,
+    f.date_of_issue || "",
+    displayAddress,
+  ].join("\t");
 }
 
 function getSelectedTextFormat() {
@@ -155,22 +254,53 @@ function getSelectedTextFormat() {
 function updateTextSummaryBlock() {
   const f = getCurrentFields();
   const mode = getSelectedTextFormat();
-  if (!f.name && !f.name_native && !f.date_of_birth && !f.sex && !f.id_card_no && !f.address && !f.address_native) {
+  const effectiveSide = getEffectiveSideView();
+
+  if (
+    !f.name &&
+    !f.name_native &&
+    !f.date_of_birth &&
+    !f.sex &&
+    !f.id_card_no &&
+    !f.address &&
+    !f.address_native &&
+    !f.birth_place &&
+    !f.date_of_issue
+  ) {
     rawTextBlock.value = "";
     return;
   }
 
   if (mode === "tsv") {
-    rawTextBlock.value = formatTsvRow(f);
+    rawTextBlock.value = formatTsvRow(f, true);
   } else {
-    const lines = [
-      `Name (නම)             : ${f.name}${f.name_native ? " | " + f.name_native : ""}`,
-      `Date of Birth (උපත)   : ${f.date_of_birth}${f.birth_place ? " (Birth Place: " + f.birth_place + ")" : ""}`,
-      `Sex (ස්ත්‍රී / පුරුෂ)      : ${f.sex}`,
-      `ID / Serial No        : ${f.id_card_no}${f.date_of_issue ? " (Issued: " + f.date_of_issue + ")" : ""}`,
-    ];
-    if (f.address || f.address_native) {
-      lines.push(`Address (පදිංචිය)      : ${f.address_native || f.address}${f.address && f.address_native ? " | " + f.address : ""}`);
+    const lines = [];
+    if (effectiveSide === "Front") {
+      lines.push(`[FRONT SIDE DATA ONLY]`);
+      lines.push(`Name (නම)             : ${f.name}${f.name_native ? " | " + f.name_native : ""}`);
+      lines.push(`Date of Birth (උපත)   : ${f.date_of_birth}`);
+      lines.push(`Sex (ස්ත්‍රී / පුරුෂ)      : ${f.sex}`);
+      lines.push(`ID Card No            : ${f.id_card_no}`);
+    } else if (effectiveSide === "Back" && f.document_type === "Smart NIC (Backside)") {
+      lines.push(`[SMART NIC BACKSIDE DATA ONLY]`);
+      lines.push(`Serial / Card No      : ${f.id_card_no}`);
+      lines.push(`Date of Issue         : ${f.date_of_issue}`);
+      lines.push(`Birth Place           : ${f.birth_place}`);
+      lines.push(`Address (English)     : ${f.address}`);
+      if (f.address_native) {
+        lines.push(`Address (ලිපිනය)       : ${f.address_native}`);
+      }
+    } else {
+      lines.push(`[${effectiveSide === "Both" ? "COMBINED FRONT & BACKSIDE DATA" : "OLD NIC BACKSIDE DATA"}]`);
+      lines.push(`Name (නම)             : ${f.name}${f.name_native ? " | " + f.name_native : ""}`);
+      lines.push(`Date of Birth (උපත)   : ${f.date_of_birth}`);
+      lines.push(`Birth Place           : ${f.birth_place}`);
+      lines.push(`Sex (ස්ත්‍රී / පුරුෂ)      : ${f.sex}`);
+      lines.push(`ID / Serial No        : ${f.id_card_no}`);
+      if (f.date_of_issue) {
+        lines.push(`Date of Issue         : ${f.date_of_issue}`);
+      }
+      lines.push(`Address (පදිංචිය)      : ${f.address}${f.address_native ? " | " + f.address_native : ""}`);
     }
     rawTextBlock.value = lines.join("\n");
   }
@@ -183,10 +313,13 @@ function updateTextSummaryBlock() {
   fieldBirthPlace,
   fieldSex,
   fieldIdNo,
+  fieldDateOfIssue,
   fieldAddress,
   fieldAddressNative,
 ].forEach((input) => {
-  input.addEventListener("input", updateTextSummaryBlock);
+  if (input) {
+    input.addEventListener("input", updateTextSummaryBlock);
+  }
 });
 
 document.querySelectorAll('input[name="textFormat"]').forEach((radio) => {
@@ -205,7 +338,10 @@ document.querySelectorAll(".btn-copy, .btn-inline-copy").forEach((btn) => {
 
 copySheetRowBtn.addEventListener("click", () => {
   const f = getCurrentFields();
-  copyToClipboard(formatTsvRow(f), "Copied row! Press Ctrl+V in Excel or Google Sheets.");
+  copyToClipboard(
+    formatTsvRow(f, true),
+    `Copied filtered (${getEffectiveSideView()}) row! Press Ctrl+V in Excel or Google Sheets.`
+  );
 });
 
 copyTextBlockBtn.addEventListener("click", () => {
@@ -219,12 +355,20 @@ function handleNewImageFile(file, sampleId = null) {
   state.rotation = 0;
 
   fileNameLabel.textContent = file.name || "NIC image";
-  const objectUrl = URL.createObjectURL(file);
-  previewImage.src = objectUrl;
-  previewImage.style.transform = "rotate(0deg)";
-  previewImage.classList.remove("hidden");
-  if (previewPlaceholder) {
-    previewPlaceholder.classList.add("hidden");
+  if (file.type === "application/pdf" || (file.name && file.name.toLowerCase().endsWith(".pdf"))) {
+    previewImage.classList.add("hidden");
+    if (previewPlaceholder) {
+      previewPlaceholder.textContent = `PDF Document Loaded: ${file.name}`;
+      previewPlaceholder.classList.remove("hidden");
+    }
+  } else {
+    const objectUrl = URL.createObjectURL(file);
+    previewImage.src = objectUrl;
+    previewImage.style.transform = "rotate(0deg)";
+    previewImage.classList.remove("hidden");
+    if (previewPlaceholder) {
+      previewPlaceholder.classList.add("hidden");
+    }
   }
   previewContainer.classList.remove("hidden");
 
@@ -266,7 +410,7 @@ window.addEventListener("paste", (e) => {
   const items = e.clipboardData?.items;
   if (!items) return;
   for (const item of items) {
-    if (item.type.startsWith("image/")) {
+    if (item.type.startsWith("image/") || item.type === "application/pdf") {
       const blob = item.getAsFile();
       if (blob) {
         handleNewImageFile(blob, null);
@@ -346,11 +490,23 @@ async function runFrontScan(autoAddRow = true) {
 }
 
 function populateExtractedData(result, autoAddRow) {
+  state.detectedSide = result.card_side || "Front";
+  state.detectedDocType = result.document_type || "Smart NIC";
+  // Reset filter to auto on each new scan so side-filtering happens automatically
+  state.sideFilterMode = "auto";
+  document.querySelectorAll("[data-side-filter]").forEach((b) => {
+    b.classList.toggle("active", b.getAttribute("data-side-filter") === "auto");
+  });
+
   fieldName.value = result.name || "";
   fieldNameNative.value = result.name_native || "";
   fieldDob.value = result.date_of_birth || "";
   fieldBirthPlace.value = result.birth_place || "";
-  fieldSex.value = result.sex ? (result.sex_native ? `${result.sex} (${result.sex_native})` : result.sex) : "";
+  fieldSex.value = result.sex
+    ? result.sex_native
+      ? `${result.sex} (${result.sex_native})`
+      : result.sex
+    : "";
   fieldIdNo.value = result.id_card_no || "";
   if (fieldDateOfIssue) {
     fieldDateOfIssue.value = result.date_of_issue || "";
@@ -359,18 +515,24 @@ function populateExtractedData(result, autoAddRow) {
   fieldAddressNative.value = result.address_native || "";
 
   if (result.sex_native) {
-    sexNativeHint.textContent = `Sinhala: ${result.sex_native} (${result.sex === "Male" ? "ස්ත්‍රී crossed out" : "පුරුෂ crossed out"})`;
+    sexNativeHint.textContent = `Sinhala: ${result.sex_native}`;
   } else {
     sexNativeHint.textContent = "";
   }
 
-  cardSideBadge.textContent = result.card_side === "Back" ? `${result.document_type}` : "Front Side";
+  cardSideBadge.textContent =
+    result.card_side === "Both"
+      ? "Front & Back Combined"
+      : result.card_side === "Back"
+      ? `${result.document_type}`
+      : "Front Side Only";
   cardSideBadge.className = "verify-tag verified";
 
-  docTypeBadge.textContent = `${result.document_type || "ID Card"} (${result.processing_time_ms} ms)`;
+  docTypeBadge.textContent = `${result.document_type || "ID Card"} • ${result.card_side} (${result.processing_time_ms} ms)`;
   docTypeBadge.className = "status-pill status-ok";
 
-  applyNicDecodeBadges(result.nic_decode, result.card_side);
+  applySideFilterUI();
+  applyNicDecodeBadges(result.nic_decode, result.card_side, result.document_type);
 
   if (result.warnings && result.warnings.length > 0) {
     warningsBox.innerHTML = result.warnings.map((w) => `&bull; ${escapeHtml(w)}`).join("<br>");
@@ -381,19 +543,36 @@ function populateExtractedData(result, autoAddRow) {
 
   updateTextSummaryBlock();
 
-  if (autoAddRow && (result.name || result.name_native || result.id_card_no || result.date_of_birth || result.address)) {
-    addRowToSheetTable(getCurrentFields());
+  if (
+    autoAddRow &&
+    (result.name ||
+      result.name_native ||
+      result.id_card_no ||
+      result.date_of_birth ||
+      result.address ||
+      result.birth_place)
+  ) {
+    addOrMergeRowIntoSheetTable(getCurrentFields());
   }
 }
 
-function applyNicDecodeBadges(nicDecode, cardSide = "Front") {
+function applyNicDecodeBadges(nicDecode, cardSide = "Front", docType = "") {
   if (cardSide === "Back") {
-    dobVerifyBadge.textContent = "උපත Extracted";
-    dobVerifyBadge.className = "verify-tag verified";
-    sexVerifyBadge.textContent = "ස්ත්‍රී/පුරුෂ Detected";
-    sexVerifyBadge.className = "verify-tag verified";
-    nicFormatBadge.textContent = fieldIdNo.value.trim() ? "Backside Serial No" : "";
-    nicFormatBadge.className = fieldIdNo.value.trim() ? "verify-tag verified" : "verify-tag";
+    if (docType === "Smart NIC (Backside)") {
+      dobVerifyBadge.textContent = "Front Side Only";
+      dobVerifyBadge.className = "verify-tag";
+      sexVerifyBadge.textContent = "Front Side Only";
+      sexVerifyBadge.className = "verify-tag";
+      nicFormatBadge.textContent = fieldIdNo.value.trim() ? "Backside Serial Code" : "";
+      nicFormatBadge.className = fieldIdNo.value.trim() ? "verify-tag verified" : "verify-tag";
+    } else {
+      dobVerifyBadge.textContent = fieldDob.value ? "උපත Extracted" : "";
+      dobVerifyBadge.className = fieldDob.value ? "verify-tag verified" : "verify-tag";
+      sexVerifyBadge.textContent = fieldSex.value ? "ස්ත්‍රී/පුරුෂ Detected" : "";
+      sexVerifyBadge.className = fieldSex.value ? "verify-tag verified" : "verify-tag";
+      nicFormatBadge.textContent = fieldIdNo.value.trim() ? "Backside Serial No" : "";
+      nicFormatBadge.className = fieldIdNo.value.trim() ? "verify-tag verified" : "verify-tag";
+    }
     nicConversionHint.classList.add("hidden");
     return;
   }
@@ -458,11 +637,11 @@ decodeNicBtn.addEventListener("click", async () => {
       fieldIdNo.value = decoded.cleaned_nic || rawNic;
       fieldDob.value = decoded.derived_dob || fieldDob.value;
       fieldSex.value = decoded.derived_sex || fieldSex.value;
-      applyNicDecodeBadges(decoded, "Front");
+      applyNicDecodeBadges(decoded, "Front", state.detectedDocType);
       updateTextSummaryBlock();
       showToast("NIC verified! Date of Birth & Sex updated from NIC number.");
     } else {
-      applyNicDecodeBadges(decoded, "Front");
+      applyNicDecodeBadges(decoded, "Front", state.detectedDocType);
       showToast(decoded.notes?.[0] || "Invalid Sri Lankan NIC format.");
     }
   } catch {
@@ -472,23 +651,80 @@ decodeNicBtn.addEventListener("click", async () => {
 
 addToSheetQueueBtn.addEventListener("click", () => {
   const f = getCurrentFields();
-  if (!f.name && !f.name_native && !f.id_card_no && !f.date_of_birth) {
+  if (!f.name && !f.name_native && !f.id_card_no && !f.date_of_birth && !f.address && !f.birth_place) {
     showToast("Scan or enter ID card details before adding to the table.");
     return;
   }
-  addRowToSheetTable(f);
+  addOrMergeRowIntoSheetTable(f);
   showToast("Added to Scanned ID Cards Sheet List!");
 });
 
-function addRowToSheetTable(row) {
-  state.rows.push({ ...row });
+/**
+ * If the user just scanned a Front Side card and immediately scans the Backside of that card
+ * (or vice versa), automatically offer/support merging or adding so the table has complete rows!
+ */
+function addOrMergeRowIntoSheetTable(newRow) {
+  state.rows.push({ ...newRow });
   renderSheetTable();
+}
+
+// "+ Add Empty Row" button so user can add custom rows directly in Table View
+if (addBlankRowBtn) {
+  addBlankRowBtn.addEventListener("click", () => {
+    state.rows.push({
+      side: "Manual",
+      document_type: "Manual Entry",
+      name: "",
+      name_native: "",
+      date_of_birth: "",
+      birth_place: "",
+      sex: "",
+      id_card_no: "",
+      date_of_issue: "",
+      address: "",
+      address_native: "",
+    });
+    renderSheetTable();
+    showToast("Added a new editable row to the table.");
+  });
+}
+
+// "Merge Last Front + Back Row" button: combines a Front row and a Backside row into 1 complete row
+if (mergeLastFrontBackBtn) {
+  mergeLastFrontBackBtn.addEventListener("click", () => {
+    if (state.rows.length < 2) {
+      showToast("Scan both a Front image and a Backside image first to merge them.");
+      return;
+    }
+    const r2 = state.rows.pop();
+    const r1 = state.rows.pop();
+    const combinedId =
+      r1.id_card_no && r2.id_card_no && r1.id_card_no !== r2.id_card_no
+        ? `${r1.id_card_no} (${r2.id_card_no})`
+        : r1.id_card_no || r2.id_card_no;
+
+    const merged = {
+      side: "Both",
+      document_type: "Combined (Front & Back)",
+      name: r1.name || r2.name,
+      name_native: r1.name_native || r2.name_native,
+      date_of_birth: r1.date_of_birth || r2.date_of_birth,
+      birth_place: r1.birth_place || r2.birth_place,
+      sex: r1.sex || r2.sex,
+      id_card_no: combinedId,
+      date_of_issue: r1.date_of_issue || r2.date_of_issue,
+      address: r1.address || r2.address,
+      address_native: r1.address_native || r2.address_native,
+    };
+    state.rows.push(merged);
+    renderSheetTable();
+    showToast("Merged last 2 rows (Front + Backside) into a single complete record!");
+  });
 }
 
 function renderSheetTable() {
   rowCountLabel.textContent = String(state.rows.length);
 
-  // Render scanned rows + blank placeholder rows up to at least 5 rows (01. to 05.) matching mockup design
   const totalDisplayRows = Math.max(5, state.rows.length);
   const htmlRows = [];
 
@@ -501,17 +737,23 @@ function renderSheetTable() {
           ? `${r.name} (${r.name_native})`
           : r.name || r.name_native || "";
       const displayAddress =
-        r.address_native && r.address
-          ? `${r.address_native} (${r.address})`
-          : r.address_native || r.address || "";
+        r.address && r.address_native
+          ? `${r.address} (${r.address_native})`
+          : r.address || r.address_native || "";
+      const sideBadgeText =
+        r.side === "Both" ? "Front & Back" : r.side === "Back" ? "Backside" : r.side || "Front";
+
       htmlRows.push(`
         <tr>
           <th scope="row">${numStr}</th>
-          <td>${escapeHtml(displayName)}</td>
-          <td>${escapeHtml(r.date_of_birth)}</td>
-          <td>${escapeHtml(r.sex)}</td>
-          <td><code>${escapeHtml(r.id_card_no)}</code></td>
-          <td>${escapeHtml(displayAddress)}</td>
+          <td><span class="verify-tag verified">${escapeHtml(sideBadgeText)}</span></td>
+          <td contenteditable="true" onblur="updateTableCell(${idx}, 'name', this.innerText)">${escapeHtml(displayName)}</td>
+          <td contenteditable="true" onblur="updateTableCell(${idx}, 'date_of_birth', this.innerText)">${escapeHtml(r.date_of_birth)}</td>
+          <td contenteditable="true" onblur="updateTableCell(${idx}, 'birth_place', this.innerText)">${escapeHtml(r.birth_place || "")}</td>
+          <td contenteditable="true" onblur="updateTableCell(${idx}, 'sex', this.innerText)">${escapeHtml(r.sex)}</td>
+          <td contenteditable="true" onblur="updateTableCell(${idx}, 'id_card_no', this.innerText)"><code>${escapeHtml(r.id_card_no)}</code></td>
+          <td contenteditable="true" onblur="updateTableCell(${idx}, 'date_of_issue', this.innerText)">${escapeHtml(r.date_of_issue || "")}</td>
+          <td contenteditable="true" onblur="updateTableCell(${idx}, 'address', this.innerText)">${escapeHtml(displayAddress)}</td>
           <td class="td-actions">
             <button type="button" class="btn-table-copy" onclick="copySingleTableRow(${idx})">COPY ROW</button>
             <button type="button" class="btn-table-remove" onclick="removeTableRow(${idx})">REMOVE</button>
@@ -527,6 +769,9 @@ function renderSheetTable() {
           <td></td>
           <td></td>
           <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
           <td class="td-actions"></td>
         </tr>
       `);
@@ -536,10 +781,15 @@ function renderSheetTable() {
   sheetTableBody.innerHTML = htmlRows.join("");
 }
 
+window.updateTableCell = function (idx, field, value) {
+  if (!state.rows[idx]) return;
+  state.rows[idx][field] = String(value || "").trim();
+};
+
 window.copySingleTableRow = function (idx) {
   const r = state.rows[idx];
   if (!r) return;
-  copyToClipboard(formatTsvRow(r), `Copied Row #${idx + 1} for Excel / Google Sheets!`);
+  copyToClipboard(formatTsvRow(r, false), `Copied Row #${idx + 1} for Excel / Google Sheets!`);
 };
 
 window.removeTableRow = function (idx) {
@@ -552,8 +802,11 @@ copyAllRowsBtn.addEventListener("click", () => {
     showToast("No rows in the table to copy yet.");
     return;
   }
-  const tsv = state.rows.map((r) => formatTsvRow(r)).join("\n");
-  copyToClipboard(tsv, `Copied ${state.rows.length} row(s)! Paste directly into Excel or Google Sheets.`);
+  const tsv = state.rows.map((r) => formatTsvRow(r, false)).join("\n");
+  copyToClipboard(
+    tsv,
+    `Copied ${state.rows.length} row(s)! Paste directly into Excel or Google Sheets.`
+  );
 });
 
 copyAllWithHeadersBtn.addEventListener("click", () => {
@@ -561,14 +814,16 @@ copyAllWithHeadersBtn.addEventListener("click", () => {
     showToast("No rows in the table to copy yet.");
     return;
   }
-  const header = "Name (නම)\tDate of Birth (උපත)\tSex (ස්ත්‍රී/පුරුෂ)\tID Card No\tAddress (පදිංචිය)";
-  const body = state.rows
-    .map((r) => {
-      const displayName = r.name || r.name_native || "";
-      const displayAddress = r.address_native || r.address || "";
-      return `${displayName}\t${r.date_of_birth}\t${r.sex}\t${r.id_card_no}\t${displayAddress}`;
-    })
-    .join("\n");
+  const header = [
+    "Name (නම)",
+    "Date of Birth (උපත)",
+    "Birth Place (උපන් ස්ථානය)",
+    "Sex (ස්ත්‍රී/පුරුෂ)",
+    "ID Card No",
+    "Date of Issue (නිකුත් කළ දිනය)",
+    "Address (පදිංචිය)",
+  ].join("\t");
+  const body = state.rows.map((r) => formatTsvRow(r, false)).join("\n");
   copyToClipboard(`${header}\n${body}`, `Copied ${state.rows.length} row(s) with headers!`);
 });
 
@@ -579,11 +834,35 @@ downloadCsvBtn.addEventListener("click", () => {
   }
   const csvEscape = (val) => `"${String(val || "").replace(/"/g, '""')}"`;
   const lines = [
-    ["Name (English)", "Name (නම)", "Date of Birth (උපත)", "Sex (ස්ත්‍රී/පුරුෂ)", "ID Card No", "Address (පදිංචිය)", "Address (English)"]
+    [
+      "Side",
+      "Document Type",
+      "Name (English)",
+      "Name (නම)",
+      "Date of Birth (උපත)",
+      "Birth Place (උපන් ස්ථානය)",
+      "Sex (ස්ත්‍රී/පුරුෂ)",
+      "ID Card No",
+      "Date of Issue (නිකුත් කළ දිනය)",
+      "Address (English)",
+      "Address (පදිංචිය)",
+    ]
       .map(csvEscape)
       .join(","),
     ...state.rows.map((r) =>
-      [r.name, r.name_native, r.date_of_birth, r.sex, r.id_card_no, r.address_native, r.address]
+      [
+        r.side,
+        r.document_type,
+        r.name,
+        r.name_native,
+        r.date_of_birth,
+        r.birth_place,
+        r.sex,
+        r.id_card_no,
+        r.date_of_issue,
+        r.address,
+        r.address_native,
+      ]
         .map(csvEscape)
         .join(",")
     ),

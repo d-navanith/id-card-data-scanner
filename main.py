@@ -90,6 +90,7 @@ async def scan_front_endpoint(
             address=meta.get("address", ""),
             address_native=meta.get("address_native", ""),
             birth_place=meta.get("birth_place", ""),
+            date_of_issue=meta.get("date_of_issue", ""),
             occupation=meta.get("occupation", ""),
             nic_decode=nic_decode,
             confidence=0.99,

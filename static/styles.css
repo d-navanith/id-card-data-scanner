@@ -379,6 +379,82 @@ kbd {
 }
 
 /* SECTION 2: TWO-COLUMN EXTRACTED FIELDS (Matches Mockup) */
+.detected-side-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background: var(--card-bg);
+  border: 1.5px solid var(--card-border);
+  border-radius: 14px;
+  padding: 0.65rem 1.1rem;
+  margin-bottom: 1.1rem;
+}
+
+.detected-side-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+}
+
+.side-label {
+  font-weight: 700;
+  color: #27272a;
+}
+
+.side-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+}
+
+.side-pill-front {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.side-pill-back {
+  background: #CCFBF1;
+  color: #115e59;
+}
+
+.side-pill-both {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.side-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.btn-side-filter {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #27272a;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.btn-side-filter.active {
+  background: var(--brand-teal);
+  border-color: var(--brand-teal);
+  color: #ffffff;
+}
+
+.field-filtered-out {
+  opacity: 0.35;
+  pointer-events: none;
+  filter: grayscale(1);
+}
+
 .extracted-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -817,12 +893,15 @@ tbody td {
   }
 
   table {
-    --label-2: "Name (නම)";
-    --label-3: "Date of Birth (උපත)";
-    --label-4: "Sex (ස්ත්‍රී/පුරුෂ)";
-    --label-5: "ID Card No";
-    --label-6: "Address (පදිංචිය)";
-    --label-7: "Actions";
+    --label-2: "Side / Type";
+    --label-3: "Name (නම)";
+    --label-4: "Date of Birth (උපත)";
+    --label-5: "Birth Place (උපන් ස්ථානය)";
+    --label-6: "Sex (ස්ත්‍රී/පුරුෂ)";
+    --label-7: "ID Card No";
+    --label-8: "Date of Issue";
+    --label-9: "Address (පදිංචිය)";
+    --label-10: "Actions";
   }
 
   td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 700; }
@@ -831,6 +910,9 @@ tbody td {
   td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 700; }
   td:nth-child(6)::before { content: var(--label-6) ": "; font-weight: 700; }
   td:nth-child(7)::before { content: var(--label-7) ": "; font-weight: 700; }
+  td:nth-child(8)::before { content: var(--label-8) ": "; font-weight: 700; }
+  td:nth-child(9)::before { content: var(--label-9) ": "; font-weight: 700; }
+  td:nth-child(10)::before { content: var(--label-10) ": "; font-weight: 700; }
 }
 
 .hidden {

@@ -1,11 +1,13 @@
 """Built-in local OCR extractor using RapidOCR (ONNX Runtime) for zero-API-key Sri Lankan ID card scanning.
 
-Works offline out-of-the-box without requiring a Gemini API key!
-Extracts:
-- ID Card No (12-digit Smart NIC or 9-digit + V/X Old NIC)
-- Full Name (with CTC time-step gap detection + Sri Lankan Name Lexicon word segmentation)
-- Date of Birth (from card text + verified/derived via Sri Lankan NIC mathematical formula)
-- Sex (from card text + verified/derived via Sri Lankan NIC mathematical formula)
+Automatically detects and filters by card side:
+1. Front Side Only ("Front"):
+   - Extracts ONLY front-side fields: Name, Date of Birth, Sex, ID Card No (leaves Address, Birth Place, Date of Issue blank).
+2. Backside Only ("Back"):
+   - Smart NIC Backside: Extracts ONLY backside fields: Address (En/Si), Date of Issue, Place of Birth, Serial Code (leaves Name, DOB, Sex blank).
+   - Old NIC Backside: Extracts Old NIC backside fields: Name (නම), Sex (ස්ත්‍රී/පුරුෂ), DOB (උපත), Birth Place (දීය), Address (පදිංචිය), Serial No.
+3. Combined Front & Back in One Image / PDF ("Both"):
+   - Automatically detects when both Front and Back appear in the same image/PDF, splits/merges Front + Back fields, and returns ALL details together!
 """
 
 from __future__ import annotations
@@ -29,7 +31,6 @@ from app.smart_nic_back_service import (
     is_smart_nic_backside,
 )
 
-# Known boilerplate / header / label tokens on Sri Lankan Smart NICs & Driving Licences
 IGNORED_LINE_PATTERNS = [
     r"SRI\s*LANKA",
     r"SRILANKA",
@@ -50,6 +51,10 @@ IGNORED_LINE_PATTERNS = [
     r"DATE\s*OF\s*BIRTH",
     r"DATE\s*OF\s*ISSUE",
     r"DATE\s*OF\s*EXPIRY",
+    r"PLACE\s*OF\s*BIRTH",
+    r"COMMISSIONER",
+    r"ADDRESS",
+    r"ADIRESS",
 ]
 
 NIC_REGEX = re.compile(r"\b(\d{12}|\d{9}[VXvx])\b")
@@ -70,7 +75,7 @@ def get_rapid_ocr() -> Any:
 
 def _decode_crop_with_word_spaces(ocr: Any, crop: np.ndarray) -> tuple[str, float]:
     """Decode a single cropped text line using RapidOCR's ONNX recognizer while detecting
-    visual word gaps from CTC time-step positions (so spaces between words are preserved).
+    visual word gaps from CTC time-step positions.
     """
     h, w = crop.shape[:2]
     if h == 0 or w == 0:
@@ -83,9 +88,8 @@ def _decode_crop_with_word_spaces(ocr: Any, crop: np.ndarray) -> tuple[str, floa
     preds_idx = preds.argmax(axis=2)[0]
     preds_prob = preds.max(axis=2)[0]
     characters = ocr.text_recognizer.postprocess_op.character
-    space_idx = len(characters) - 1  # ' ' is the last token in RapidOCR dictionary
+    space_idx = len(characters) - 1
 
-    # Collect non-blank character runs with their start/end time steps
     runs: list[tuple[int, int, str, float]] = []
     n_steps = len(preds_idx)
     i = 0
@@ -178,52 +182,19 @@ def _is_header_or_label(text: str) -> bool:
     return False
 
 
-def extract_with_local_ocr(image_bytes: bytes) -> ExtractedFrontFields:
-    """Run local ONNX OCR on the uploaded image bytes and parse Sri Lankan ID card fields."""
-    prepared_bytes = _prepare_image_bytes(image_bytes)
-    ocr = get_rapid_ocr()
-
-    img = ocr.load_img(prepared_bytes)
-    dt_boxes, _ = ocr.text_detector(img)
-    if dt_boxes is None or len(dt_boxes) == 0:
-        return ExtractedFrontFields(
-            is_id_card=False,
-            document_type="Unknown",
-            confidence=0.0,
-        )
-
-    dt_boxes = ocr.sorted_boxes(dt_boxes)
-    crops = ocr.get_crop_img_list(img, dt_boxes)
-    if ocr.use_angle_cls:
-        crops, _, _ = ocr.text_cls(crops)
-
-    lines_with_pos: list[tuple[float, float, str, float]] = []
-    for box, crop in zip(dt_boxes, crops):
-        text, score = _decode_crop_with_word_spaces(ocr, crop)
-        if not text or score < 0.5:
-            continue
-        avg_y = float(sum(pt[1] for pt in box) / 4.0)
-        min_x = float(min(pt[0] for pt in box))
-        lines_with_pos.append((avg_y, min_x, text.strip(), score))
-
-    lines_with_pos.sort(key=lambda item: (item[0], item[1]))
-
+def _extract_front_from_lines(
+    lines_with_pos: list[tuple[float, float, str, float]],
+) -> ExtractedFrontFields:
+    """Extract strictly Front-Side fields (Name, DOB, Sex, ID Card No) from a set of OCR lines."""
     all_texts = [item[2] for item in lines_with_pos if item[2]]
-    full_blob = "\n".join(all_texts)
-    upper_blob = full_blob.upper()
+    upper_blob = "\n".join(all_texts).upper()
 
-    # 0. Check if this image is a New Smart NIC Backside (Address, Date of Issue, Place of Birth, 2D Barcode)
-    if is_smart_nic_backside(lines_with_pos):
-        return extract_smart_nic_backside(lines_with_pos)
-
-    # 1. Detect Document Type
     doc_type = "Unknown"
     if "DRIVING" in upper_blob or "LICENCE" in upper_blob or "LICENSE" in upper_blob:
         doc_type = "Driving Licence"
     elif "IDENTITY" in upper_blob or "NATIONAL" in upper_blob:
         doc_type = "Smart NIC"
 
-    # 2. Extract NIC / ID Card Number and remember its vertical Y position
     id_card_no: str | None = None
     nic_y_pos: float | None = None
 
@@ -259,12 +230,6 @@ def extract_with_local_ocr(image_bytes: bytes) -> ExtractedFrontFields:
     if nic_decode.is_valid and doc_type == "Unknown":
         doc_type = "Smart NIC" if nic_decode.nic_format == "New (12-Digit)" else "Old NIC"
 
-    # Check if the uploaded image is an Old Sri Lankan NIC Backside ("නම, ස්ත්‍රී/පුරුෂ, උපත, පදිංචිය")
-    if is_likely_old_nic_backside(prepared_bytes, lines_with_pos, has_front_nic=nic_decode.is_valid):
-        return extract_old_nic_backside_local(prepared_bytes, lines_with_pos)
-
-    # 3. Extract Date of Birth & bottom cutoff Y position
-    # Always prioritize the date visibly printed on the card!
     dob_str: str | None = None
     bottom_cutoff_y: float | None = None
 
@@ -287,15 +252,12 @@ def extract_with_local_ocr(image_bytes: bytes) -> ExtractedFrontFields:
             else:
                 dd, mm, yyyy = dm.group(4), dm.group(5), dm.group(6)
             candidate_date = f"{yyyy}-{mm}-{dd}"
-            # Keep the first valid date printed in the Date of Birth area
             if dob_str is None:
                 dob_str = candidate_date
 
-    # Only fall back to NIC-derived DOB if no Date of Birth was printed/readable on the card
     if not dob_str and nic_decode.is_valid and nic_decode.derived_dob:
         dob_str = nic_decode.derived_dob
 
-    # 4. Extract Sex from visible text or NIC number
     sex_str: str | None = None
     for _, _, text, _ in lines_with_pos:
         sm = SEX_REGEX.search(text)
@@ -305,7 +267,6 @@ def extract_with_local_ocr(image_bytes: bytes) -> ExtractedFrontFields:
     if not sex_str and nic_decode.is_valid and nic_decode.derived_sex:
         sex_str = nic_decode.derived_sex
 
-    # 5. Extract Full Name in English (with automatic word spacing!)
     name_parts: list[str] = []
     for avg_y, _, raw_line, conf in lines_with_pos:
         if nic_y_pos is not None and avg_y <= nic_y_pos + 4:
@@ -354,10 +315,146 @@ def extract_with_local_ocr(image_bytes: bytes) -> ExtractedFrontFields:
     return ExtractedFrontFields(
         is_id_card=bool(id_card_no or spaced_full_name),
         document_type=doc_type if doc_type != "Unknown" else "Smart NIC",
+        card_side="Front",
         id_card_no=id_card_no,
         name=spaced_full_name,
         name_native=None,
         date_of_birth=dob_str,
         sex=sex_str,
+        # Strictly None for Backside-only fields when only Front Side is scanned
+        address=None,
+        address_native=None,
+        birth_place=None,
+        date_of_issue=None,
         confidence=avg_conf,
     )
+
+
+def _has_front_markers(lines_with_pos: list[tuple[float, float, str, float]]) -> bool:
+    """Return True if the OCR lines contain clear Front-Side Smart/Old NIC markers."""
+    blob = " ".join(t for _, _, t, _ in lines_with_pos).upper()
+    compact = re.sub(r"\s+", "", blob)
+    if "NATIONALIDENTITY" in compact or "HOLDERSIGNATURE" in compact or "HOLDER'SSIGNATURE" in compact:
+        return True
+    for _, _, text, _ in lines_with_pos:
+        m = NIC_REGEX.search(re.sub(r"\s+", "", text))
+        if m and decode_sri_lankan_nic(m.group(1)).is_valid:
+            # Make sure it isn't just the vertical DRPENIC backside margin
+            if "DRPENIC" not in compact:
+                return True
+    return False
+
+
+def merge_front_and_back_fields(
+    front: ExtractedFrontFields,
+    back: ExtractedFrontFields,
+) -> ExtractedFrontFields:
+    """Merge Front-side fields and Back-side fields into a single Combined ('Both') record."""
+    is_old = "Old" in front.document_type or "Old" in back.document_type
+    doc_type = "Old NIC (Front & Back)" if is_old else "Smart NIC (Front & Back)"
+
+    # Prefer the 12-digit or 9-digit+V/X front NIC number as primary ID, keeping backside serial if needed
+    primary_id = front.id_card_no or back.id_card_no
+    if front.id_card_no and back.id_card_no and back.id_card_no not in front.id_card_no:
+        primary_id = f"{front.id_card_no} ({back.id_card_no})"
+
+    return ExtractedFrontFields(
+        is_id_card=True,
+        document_type=doc_type,
+        card_side="Both",
+        id_card_no=primary_id,
+        name=front.name or back.name,
+        name_native=front.name_native or back.name_native,
+        other_names=back.other_names or front.other_names,
+        date_of_birth=front.date_of_birth or back.date_of_birth,
+        sex=front.sex or back.sex,
+        sex_native=front.sex_native or back.sex_native,
+        birth_place=back.birth_place or front.birth_place,
+        date_of_issue=back.date_of_issue or front.date_of_issue,
+        occupation=back.occupation or front.occupation,
+        address=back.address or front.address,
+        address_native=back.address_native or front.address_native,
+        confidence=round((front.confidence + back.confidence) / 2.0, 2),
+    )
+
+
+def extract_with_local_ocr(image_bytes: bytes) -> ExtractedFrontFields:
+    """Run local ONNX OCR on the uploaded image bytes and classify/extract Front, Back, or Both sides."""
+    prepared_bytes = _prepare_image_bytes(image_bytes)
+    ocr = get_rapid_ocr()
+
+    img = ocr.load_img(prepared_bytes)
+    dt_boxes, _ = ocr.text_detector(img)
+    if dt_boxes is None or len(dt_boxes) == 0:
+        return ExtractedFrontFields(
+            is_id_card=False,
+            document_type="Unknown",
+            card_side="Unknown",
+            confidence=0.0,
+        )
+
+    dt_boxes = ocr.sorted_boxes(dt_boxes)
+    crops = ocr.get_crop_img_list(img, dt_boxes)
+    if ocr.use_angle_cls:
+        crops, _, _ = ocr.text_cls(crops)
+
+    lines_with_pos: list[tuple[float, float, str, float]] = []
+    for box, crop in zip(dt_boxes, crops):
+        text, score = _decode_crop_with_word_spaces(ocr, crop)
+        if not text or score < 0.45:
+            continue
+        avg_y = float(sum(pt[1] for pt in box) / 4.0)
+        min_x = float(min(pt[0] for pt in box))
+        lines_with_pos.append((avg_y, min_x, text.strip(), score))
+
+    lines_with_pos.sort(key=lambda item: (item[0], item[1]))
+
+    has_front = _has_front_markers(lines_with_pos)
+    has_smart_back = is_smart_nic_backside(lines_with_pos)
+
+    # Case 1: Combined Front + Back in ONE image or 2-page PDF!
+    if has_front and has_smart_back:
+        front_fields = _extract_front_from_lines(lines_with_pos)
+        back_fields = extract_smart_nic_backside(lines_with_pos)
+        return merge_front_and_back_fields(front_fields, back_fields)
+
+    #Also check if a tall/wide composite image contains Front in one half and Old NIC Backside in the other half
+    img_h, img_w = img.shape[:2]
+    if has_front and (img_h > img_w * 1.15 or img_w > img_h * 2.1):
+        with Image.open(io.BytesIO(prepared_bytes)) as pil_img:
+            if img_h > img_w * 1.15:
+                half1 = pil_img.crop((0, 0, img_w, img_h // 2))
+                half2 = pil_img.crop((0, img_h // 2, img_w, img_h))
+            else:
+                half1 = pil_img.crop((0, 0, img_w // 2, img_h))
+                half2 = pil_img.crop((img_w // 2, 0, img_w, img_h))
+
+            b1, b2 = io.BytesIO(), io.BytesIO()
+            half1.save(b1, format="JPEG", quality=92)
+            half2.save(b2, format="JPEG", quality=92)
+
+            lines_top = [item for item in lines_with_pos if (item[0] < img_h / 2 if img_h > img_w * 1.15 else item[1] < img_w / 2)]
+            lines_bot = [item for item in lines_with_pos if item not in lines_top]
+
+            if lines_top and lines_bot:
+                if _has_front_markers(lines_top) and is_likely_old_nic_backside(b2.getvalue(), lines_bot, has_front_nic=False):
+                    f_res = _extract_front_from_lines(lines_top)
+                    b_res = extract_old_nic_backside_local(b2.getvalue(), lines_bot)
+                    return merge_front_and_back_fields(f_res, b_res)
+                if _has_front_markers(lines_bot) and is_likely_old_nic_backside(b1.getvalue(), lines_top, has_front_nic=False):
+                    f_res = _extract_front_from_lines(lines_bot)
+                    b_res = extract_old_nic_backside_local(b1.getvalue(), lines_top)
+                    return merge_front_and_back_fields(f_res, b_res)
+
+    # Case 2: Smart NIC Backside Only
+    if has_smart_back:
+        return extract_smart_nic_backside(lines_with_pos)
+
+    # Case 3: Old NIC Backside Only
+    front_candidate = _extract_front_from_lines(lines_with_pos)
+    nic_decode = decode_sri_lankan_nic(front_candidate.id_card_no)
+    if is_likely_old_nic_backside(prepared_bytes, lines_with_pos, has_front_nic=nic_decode.is_valid):
+        return extract_old_nic_backside_local(prepared_bytes, lines_with_pos)
+
+    # Case 4: Front Side Only
+    return front_candidate

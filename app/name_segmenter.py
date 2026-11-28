@@ -125,6 +125,7 @@ for _w in SRI_LANKAN_NAME_WORDS:
 # Common visual OCR confusions on uppercase Latin characters on Sri Lankan ID cards
 OCR_CONFUSIONS: set[tuple[str, str]] = {
     ("R", "K"), ("K", "R"),  # e.g. RUMARAN -> KUMARAN
+    ("C", "O"), ("O", "C"),  # e.g. ASHCK -> ASHOK
     ("O", "Q"), ("Q", "O"),
     ("O", "D"), ("D", "O"),  # e.g. DAONANDA -> DAYANANDA
     ("O", "Y"), ("Y", "O"),

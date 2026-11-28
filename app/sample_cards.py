@@ -54,7 +54,24 @@ SAMPLE_CARDS = {
         "address": "100, COLOMBO ROAD, KURUNEGALA",
         "address_native": "100, කොළඹ පාර, කුරුණෑගල.",
         "birth_place": "කොළඹ (Colombo)",
+        "date_of_issue": "",
         "occupation": "පරිගණක ඉංජිනේරු (Computer Engineer)",
+    },
+    "smart_nic_both": {
+        "title": "Sample 4: Combined Front & Back Smart NIC",
+        "document_type": "Smart NIC (Front & Back)",
+        "card_side": "Both",
+        "id_card_no": "200285701548 (F9G06M24 - N)",
+        "name": "ASHOK KUMARAN ANITHA",
+        "name_native": "අශෝක් කුමාරන් අනිතා",
+        "date_of_birth": "2002-12-22",
+        "sex": "Female",
+        "sex_native": "ස්ත්‍රී",
+        "address": "400, MATHANORUWA ROAD, RILAVULLA, KANDHANA",
+        "address_native": "400, මාතනොරුව පාර, රිලවුල්ල, කඳාන.",
+        "birth_place": "දික්ඔය (DIKOYA)",
+        "date_of_issue": "2018-07-07",
+        "occupation": "",
     },
     "driving_licence": {
         "title": "Sample 4: Sri Lankan Driving Licence Front",
@@ -75,13 +92,47 @@ SAMPLE_CARDS = {
 
 
 def generate_sample_card_image(sample_id: str) -> bytes:
-    """Return a realistic Sri Lankan ID card image (Front or Old NIC Backside) for testing."""
+    """Return a realistic Sri Lankan ID card image (Front, Old NIC Backside, or Combined Front & Back) for testing."""
     if sample_id == "old_nic_back" and OLD_NIC_BACK_SCREENSHOT.exists():
         with Image.open(OLD_NIC_BACK_SCREENSHOT) as img:
             rgb = img.convert("RGB")
             buf = io.BytesIO()
             rgb.save(buf, format="JPEG", quality=92)
             return buf.getvalue()
+
+    if sample_id == "smart_nic_both":
+        width, height = 860, 1060
+        img = Image.new("RGB", (width, height), color=(242, 246, 252))
+        draw = ImageDraw.Draw(img)
+        title_font = ImageFont.load_default(size=26)
+        label_font = ImageFont.load_default(size=16)
+        val_font = ImageFont.load_default(size=22)
+
+        # TOP HALF: SMART NIC FRONT
+        draw.rounded_rectangle([(16, 16), (width - 16, 510)], radius=22, fill=(255, 255, 255), outline=(30, 64, 175), width=4)
+        draw.rounded_rectangle([(20, 20), (width - 20, 108)], radius=18, fill=(30, 58, 138))
+        draw.text((45, 34), "SRI LANKA - NATIONAL IDENTITY CARD (FRONT SIDE)", fill=(253, 224, 71), font=title_font)
+        draw.rounded_rectangle([(45, 135), (235, 395)], radius=12, fill=(226, 232, 240), outline=(148, 163, 184), width=2)
+        draw.text((275, 140), "No.: 200285701548", fill=(15, 23, 42), font=title_font)
+        draw.text((275, 210), "Name : ASHOK KUMARAN ANITHA", fill=(15, 23, 42), font=val_font)
+        draw.text((275, 285), "Sex : Female", fill=(15, 23, 42), font=val_font)
+        draw.text((275, 345), "Date of Birth : 2002/12/22", fill=(15, 23, 42), font=val_font)
+        draw.text((275, 415), "Holder's Signature : Anitha", fill=(100, 116, 139), font=label_font)
+
+        # BOTTOM HALF: SMART NIC BACKSIDE
+        draw.rounded_rectangle([(16, 540), (width - 16, 1040)], radius=22, fill=(255, 255, 255), outline=(15, 118, 110), width=4)
+        draw.text((45, 565), "Address :", fill=(100, 116, 139), font=label_font)
+        draw.text((640, 565), "F9G06M24 - N", fill=(15, 23, 42), font=val_font)
+        draw.text((45, 610), "400, MATHANORUWA ROAD, RILAVULLA, KANDHANA.", fill=(15, 23, 42), font=val_font)
+        draw.text((45, 685), "Date of Issue : 2018/07/07", fill=(15, 23, 42), font=val_font)
+        draw.text((390, 685), "Place of Birth : DIKOYA", fill=(15, 23, 42), font=val_font)
+        draw.text((45, 745), "Commissioner General - Registration of Persons Act, No. 32 of 1968", fill=(100, 116, 139), font=label_font)
+        # Simulated 2D Barcode block at bottom
+        draw.rectangle([(120, 795), (width - 120, 1005)], fill=(30, 41, 59))
+
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=92)
+        return buf.getvalue()
 
     meta = SAMPLE_CARDS.get(sample_id, SAMPLE_CARDS["smart_nic"])
     width, height = 860, 540

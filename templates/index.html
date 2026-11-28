@@ -39,9 +39,9 @@
   </header>
 
   <main class="container page-flow">
-    <!-- SECTION 1: UPLOAD ID CARD (FRONT OR BACK) -->
+    <!-- SECTION 1: UPLOAD ID CARD (FRONT, BACK, OR BOTH SIDES IN ONE PNG/JPG/PDF) -->
     <section class="flow-section" aria-labelledby="upload-heading">
-      <h2 id="upload-heading" class="section-title">1. &nbsp;Upload ID Card ( Front or Back )</h2>
+      <h2 id="upload-heading" class="section-title">1. &nbsp;Upload ID Card ( Front, Back, or Both Sides )</h2>
 
       <!-- Drag & Drop Zone (Centered Card Matching Mockup) -->
       <div
@@ -49,12 +49,12 @@
         class="drop-zone"
         tabindex="0"
         role="button"
-        aria-label="Upload ID card image by clicking, dragging and dropping, or pasting from clipboard"
+        aria-label="Upload ID card image or PDF by clicking, dragging and dropping, or pasting from clipboard"
       >
         <input
           type="file"
           id="fileInput"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
           hidden
         />
         <div class="drop-zone-content">
@@ -70,20 +70,20 @@
             </svg>
           </div>
           <p class="drop-title">Drag &amp; drop ID card image here, or <span class="link-highlight">browse file</span></p>
-          <p class="drop-hint">PNG, JPG, WEBP &bull; Or press <kbd>Ctrl+V</kbd> to paste</p>
+          <p class="drop-hint">PNG, JPG, PDF (Single Side or Front &amp; Back Combined) &bull; Or press <kbd>Ctrl+V</kbd></p>
         </div>
       </div>
 
       <!-- Sample cards bar for quick 1-click testing -->
       <div class="sample-bar">
         <span class="sample-label">Quick Sample Cards:</span>
-        <button type="button" class="btn-chip" data-sample="smart_nic">New Smart NIC (Front)</button>
-        <button type="button" class="btn-chip" data-sample="old_nic">Old NIC (Front)</button>
-        <button type="button" class="btn-chip" data-sample="old_nic_back">Old NIC Backside (නම / පදිංචිය)</button>
-        <button type="button" class="btn-chip" data-sample="driving_licence">SL Driving Licence</button>
+        <button type="button" class="btn-chip" data-sample="smart_nic">Smart NIC (Front Only)</button>
+        <button type="button" class="btn-chip" data-sample="old_nic_back">Old NIC (Backside Only)</button>
+        <button type="button" class="btn-chip" data-sample="smart_nic_both">Combined Front &amp; Back (Both Sides)</button>
+        <button type="button" class="btn-chip" data-sample="old_nic">Old NIC (Front Only)</button>
       </div>
 
-      <!-- PREVIEW SECTION (Always visible like mockup, updates on upload) -->
+      <!-- PREVIEW SECTION -->
       <h3 class="preview-heading">Preview</h3>
       <div id="previewContainer" class="preview-card">
         <div class="preview-toolbar">
@@ -104,27 +104,41 @@
           <img id="previewImage" class="hidden" src="" alt="Uploaded Sri Lankan ID card preview" />
           <div id="scanOverlay" class="scan-overlay hidden">
             <div class="scanner-beam"></div>
-            <p>Scanning ID Card details...</p>
+            <p>Scanning &amp; Detecting Card Side...</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: EXTRACTED ID CARD DATA (FRONT & BACKSIDE) -->
+    <!-- SECTION 2: EXTRACTED ID CARD DATA (AUTO-FILTERED BY DETECTED SIDE) -->
     <section class="flow-section" aria-labelledby="extracted-heading">
       <h2 id="extracted-heading" class="section-title">2. &nbsp;Extracted ID Card Data (Front &amp; Backside)</h2>
+
+      <!-- Detected Side Filter Bar -->
+      <div class="detected-side-bar">
+        <div class="detected-side-info">
+          <span class="side-label">Auto-Detected View:</span>
+          <span id="detectedSidePill" class="side-pill side-pill-both">Showing All Fields (Front &amp; Back)</span>
+        </div>
+        <div class="side-filter-buttons" role="group" aria-label="Filter displayed fields by card side">
+          <button type="button" class="btn-side-filter active" data-side-filter="auto">Auto-Filter by Detected Side</button>
+          <button type="button" class="btn-side-filter" data-side-filter="Front">Front Side Only</button>
+          <button type="button" class="btn-side-filter" data-side-filter="Back">Backside Only</button>
+          <button type="button" class="btn-side-filter" data-side-filter="Both">Show Both Sides</button>
+        </div>
+      </div>
 
       <div id="warningsBox" class="warnings-box hidden" role="status" aria-live="polite"></div>
 
       <!-- TWO-COLUMN CARD LAYOUT MATCHING MOCKUP -->
       <div class="extracted-columns">
         <!-- LEFT CARD: 1. Name, 2. Date of Birth, 3. Birth Place -->
-        <div class="data-group-card">
+        <div class="data-group-card" id="leftGroupCard">
           <!-- 1. Name / නම -->
-          <div class="numbered-field-block">
+          <div class="numbered-field-block" id="blockName" data-side="front-oldback">
             <div class="field-title-row">
               <span class="field-num-title">1. &nbsp;Name / <span class="si-text">නම</span></span>
-              <span class="verify-tag verified">Auto-Spaced</span>
+              <span id="nameBadge" class="verify-tag verified">Auto-Spaced</span>
             </div>
 
             <label for="fieldName" class="sub-caption">(English)</label>
@@ -141,7 +155,7 @@
           </div>
 
           <!-- 2. Date of Birth / උපත -->
-          <div class="numbered-field-block">
+          <div class="numbered-field-block" id="blockDob" data-side="front-oldback">
             <div class="field-title-row">
               <label for="fieldDob" class="field-num-title">2. &nbsp;Date of Birth / <span class="si-text">උපත</span></label>
               <span id="dobVerifyBadge" class="verify-tag"></span>
@@ -160,10 +174,11 @@
             </div>
           </div>
 
-          <!-- 3. Birth Place / උපන් ස්ථානය -->
-          <div class="numbered-field-block">
+          <!-- 3. Birth Place / උපන් ස්ථානය (Backside Field) -->
+          <div class="numbered-field-block" id="blockBirthPlace" data-side="back">
             <div class="field-title-row">
               <label for="fieldBirthPlace" class="field-num-title">3. &nbsp;Birth Place / <span class="si-text">උපන් ස්ථානය</span></label>
+              <span class="verify-tag">Backside</span>
             </div>
             <div class="pill-input-row">
               <input type="text" id="fieldBirthPlace" placeholder="e.g. පොලොන්නරුව / කුරුණෑගල / DIKOYA" />
@@ -175,9 +190,9 @@
         <!-- RIGHT STACK: [Card A: 4. Sex & 5. ID Card No] + [Card B: 6. Address] -->
         <div class="right-cards-stack">
           <!-- TOP RIGHT CARD: 4. Sex & 5. ID Card No -->
-          <div class="data-group-card">
+          <div class="data-group-card" id="topRightGroupCard">
             <!-- 4. Sex / ස්ත්‍රී • පුරුෂ -->
-            <div class="numbered-field-block">
+            <div class="numbered-field-block" id="blockSex" data-side="front-oldback">
               <div class="field-title-row">
                 <label for="fieldSex" class="field-num-title">4. &nbsp;Sex / <span class="si-text">ස්ත්‍රී &bull; පුරුෂ</span></label>
                 <span id="sexVerifyBadge" class="verify-tag"></span>
@@ -190,34 +205,36 @@
             </div>
 
             <!-- 5. ID Card No -->
-            <div class="numbered-field-block">
+            <div class="numbered-field-block" id="blockIdNo" data-side="both">
               <div class="field-title-row">
                 <span class="field-num-title">5. &nbsp;ID Card No</span>
                 <span id="nicFormatBadge" class="verify-tag"></span>
               </div>
 
-              <label for="fieldIdNo" class="sub-caption">Card No</label>
+              <label for="fieldIdNo" class="sub-caption">Card No / Serial No</label>
               <div class="pill-input-row">
-                <input type="text" id="fieldIdNo" placeholder="e.g. 200285701548 or 923404783V" />
+                <input type="text" id="fieldIdNo" placeholder="e.g. 200285701548, 923404783V, or F9G06M24 - N" />
                 <button type="button" id="decodeNicBtn" class="btn-inline-action" title="Verify & Decode DOB/Sex from NIC">Verify</button>
                 <button type="button" class="btn-inline-copy" data-copy-target="fieldIdNo" title="Copy ID Card No">Copy</button>
               </div>
               <div id="nicConversionHint" class="nic-conversion-hint hidden"></div>
 
-              <label for="fieldDateOfIssue" class="sub-caption">Date of Issue</label>
-              <div class="pill-input-row">
-                <input type="text" id="fieldDateOfIssue" placeholder="YYYY-MM-DD" />
-                <button type="button" class="btn-inline-copy" data-copy-target="fieldDateOfIssue" title="Copy Date of Issue">Copy</button>
+              <div id="subBlockDateOfIssue" data-side="back">
+                <label for="fieldDateOfIssue" class="sub-caption">Date of Issue / <span class="si-text">නිකුත් කළ දිනය</span></label>
+                <div class="pill-input-row">
+                  <input type="text" id="fieldDateOfIssue" placeholder="YYYY-MM-DD (Backside)" />
+                  <button type="button" class="btn-inline-copy" data-copy-target="fieldDateOfIssue" title="Copy Date of Issue">Copy</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- BOTTOM RIGHT CARD: 6. Address / පදිංචිය -->
-          <div class="data-group-card">
-            <div class="numbered-field-block">
+          <!-- BOTTOM RIGHT CARD: 6. Address / පදිංචිය (Backside Only) -->
+          <div class="data-group-card" id="bottomRightAddressCard" data-side="back">
+            <div class="numbered-field-block" id="blockAddress">
               <div class="field-title-row">
                 <span class="field-num-title">6. &nbsp;Address / <span class="si-text">පදිංචිය</span></span>
-                <span id="cardSideBadge" class="verify-tag"></span>
+                <span id="cardSideBadge" class="verify-tag">Backside</span>
               </div>
 
               <label for="fieldAddress" class="sub-caption">Address (English)</label>
@@ -240,10 +257,10 @@
       <div class="quick-actions-card">
         <div class="action-bar">
           <button type="button" id="copySheetRowBtn" class="btn-primary-blue">
-            &#128203; Copy Row for Sheet (Excel / Google Sheets)
+            &#128203; Copy Filtered Row for Sheet (Excel / Google Sheets)
           </button>
           <button type="button" id="addToSheetQueueBtn" class="btn-teal">
-            + Add to Sheet List Below
+            + Add / Merge into Sheet Table Below
           </button>
           <button type="button" id="copyTextBlockBtn" class="btn-neutral">
             Copy Text Summary
@@ -260,7 +277,7 @@
               </label>
               <label>
                 <input type="radio" name="textFormat" value="lines" />
-                Key : Value Lines (English + Sinhala)
+                Key : Value Lines (Filtered by Side)
               </label>
             </div>
           </div>
@@ -269,11 +286,17 @@
       </div>
     </section>
 
-    <!-- SECTION 3: SCANNED ID CARDS SHEET LIST (Matches Mockup Table) -->
+    <!-- SECTION 3: SCANNED ID CARDS SHEET LIST (COMPLETE FRONT + BACKSIDE COLUMNS & ADD ROW SUPPORT) -->
     <section class="flow-section sheet-section" aria-labelledby="sheet-table-caption">
       <h2 id="sheet-table-caption" class="section-title">3. &nbsp;Scanned ID Cards Sheet List (<span id="rowCountLabel">0</span>)</h2>
 
       <div class="sheet-toolbar">
+        <button type="button" id="addBlankRowBtn" class="btn-teal btn-sm">
+          + Add Empty Row
+        </button>
+        <button type="button" id="mergeLastFrontBackBtn" class="btn-neutral btn-sm" title="Merge a scanned Front row and Backside row into one combined record">
+          &#128279; Merge Last Front + Back Row
+        </button>
         <button type="button" id="copyAllRowsBtn" class="btn-primary-blue btn-sm">
           &#128203; Copy All Rows for Sheet
         </button>
@@ -293,16 +316,19 @@
           <thead>
             <tr>
               <th>No.</th>
+              <th>Side / Type</th>
               <th>Name<br /><span class="th-sub">නම</span></th>
               <th>Date of Birth<br /><span class="th-sub">උපත</span></th>
+              <th>Birth Place<br /><span class="th-sub">උපන් ස්ථානය</span></th>
               <th>Sex<br /><span class="th-sub">(ස්ත්‍රී / පුරුෂ)</span></th>
               <th>ID Card No</th>
+              <th>Date of Issue<br /><span class="th-sub">නිකුත් කළ දිනය</span></th>
               <th>Address<br /><span class="th-sub">පදිංචිය</span></th>
               <th class="th-actions">Actions</th>
             </tr>
           </thead>
           <tbody id="sheetTableBody">
-            <!-- Populated by app.js with 01., 02., etc. -->
+            <!-- Populated by app.js with editable cells + 01., 02., etc. -->
           </tbody>
         </table>
       </div>
