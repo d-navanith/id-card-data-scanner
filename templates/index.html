@@ -3,53 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sri Lanka ID Card Data Scanner — Front &amp; Old NIC Backside OCR</title>
+  <title>ID Card Scanner — Sri Lanka NIC OCR</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <!-- TOP HEADER BAR (Matches Mockup) -->
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <div class="brand-badge" aria-hidden="true">LK</div>
-        <div>
-          <h1>Sri Lanka ID Card Data Scanner</h1>
-          <p class="subtitle">Upload ID Card Front or Old NIC Backside &rarr; Auto-Extract <strong>Name (නම), DOB (උපත), Sex (ස්ත්‍රී/පුරුෂ), ID No, Address (පදිංචිය)</strong> &rarr; Copy to Sheet</p>
-        </div>
+        <img src="/static/logo.png" alt="ID Card Scanner Logo" class="brand-logo" />
+        <h1>ID Card Scanner</h1>
       </div>
 
-      <div class="api-key-box">
-        <label for="apiKeyInput">Gemini API Key (Optional for Handwritten Sinhala):</label>
-        <div class="api-key-input-row">
-          <input
-            type="password"
-            id="apiKeyInput"
-            placeholder="Paste Gemini API key (saved in browser)"
-            autocomplete="off"
-          />
-          <span id="apiKeyStatusBadge" class="status-pill status-neutral">Checking...</span>
-        </div>
+      <div class="header-controls">
+        <span id="docTypeBadge" class="status-pill status-neutral">Ready to Scan</span>
+        <details class="api-dropdown">
+          <summary class="btn-settings">
+            <span id="apiKeyStatusBadge" class="status-dot"></span>
+            AI Settings
+          </summary>
+          <div class="api-dropdown-menu">
+            <label for="apiKeyInput">Gemini API Key (Optional for Handwritten Sinhala):</label>
+            <input
+              type="password"
+              id="apiKeyInput"
+              placeholder="Paste Gemini API key (saved in browser)"
+              autocomplete="off"
+            />
+          </div>
+        </details>
       </div>
     </div>
   </header>
 
-  <main class="container main-grid">
-    <!-- LEFT COLUMN: UPLOAD & IMAGE PREVIEW -->
-    <section class="panel" aria-labelledby="upload-heading">
-      <div class="panel-header">
-        <h2 id="upload-heading">1. Upload ID Card (Front or Old NIC Backside)</h2>
-        <span class="badge-hint">Auto-Scans on Upload</span>
-      </div>
+  <main class="container page-flow">
+    <!-- SECTION 1: UPLOAD ID CARD (FRONT OR BACK) -->
+    <section class="flow-section" aria-labelledby="upload-heading">
+      <h2 id="upload-heading" class="section-title">1. &nbsp;Upload ID Card ( Front or Back )</h2>
 
-      <!-- Sample cards bar for instant 1-click testing -->
-      <div class="sample-bar">
-        <span class="sample-label">Try a Sample Card:</span>
-        <button type="button" class="btn-chip" data-sample="smart_nic">New Smart NIC (Front)</button>
-        <button type="button" class="btn-chip" data-sample="old_nic">Old NIC (Front)</button>
-        <button type="button" class="btn-chip" data-sample="old_nic_back">Old NIC Backside (නම / පදිංචිය)</button>
-        <button type="button" class="btn-chip" data-sample="driving_licence">SL Driving Licence</button>
-      </div>
-
-      <!-- Drag & Drop Zone -->
+      <!-- Drag & Drop Zone (Centered Card Matching Mockup) -->
       <div
         id="dropZone"
         class="drop-zone"
@@ -64,27 +58,50 @@
           hidden
         />
         <div class="drop-zone-content">
-          <div class="upload-icon" aria-hidden="true">&#128196;</div>
+          <!-- ID Card Vector Icon matching Mockup -->
+          <div class="id-card-svg-icon" aria-hidden="true">
+            <svg width="56" height="42" viewBox="0 0 56 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="2" y="2" width="52" height="38" rx="6" stroke="#111827" stroke-width="3.2" fill="none"/>
+              <circle cx="17" cy="17" r="4.5" stroke="#111827" stroke-width="2.6" fill="none"/>
+              <path d="M9.5 30C9.5 25.8 12.8 23.5 17 23.5C21.2 23.5 24.5 25.8 24.5 30" stroke="#111827" stroke-width="2.6" stroke-linecap="round"/>
+              <line x1="30" y1="14" x2="46" y2="14" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+              <line x1="30" y1="21" x2="46" y2="21" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+              <line x1="30" y1="28" x2="41" y2="28" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </div>
           <p class="drop-title">Drag &amp; drop ID card image here, or <span class="link-highlight">browse file</span></p>
-          <p class="drop-hint">Supports Front Side &amp; Old NIC Backside (JPG, PNG, WEBP up to 12 MB) &bull; Or press <kbd>Ctrl+V</kbd> to paste</p>
+          <p class="drop-hint">PNG, JPG, WEBP &bull; Or press <kbd>Ctrl+V</kbd> to paste</p>
         </div>
       </div>
 
-      <!-- Preview & Image Controls -->
-      <div id="previewContainer" class="preview-container hidden">
+      <!-- Sample cards bar for quick 1-click testing -->
+      <div class="sample-bar">
+        <span class="sample-label">Quick Sample Cards:</span>
+        <button type="button" class="btn-chip" data-sample="smart_nic">New Smart NIC (Front)</button>
+        <button type="button" class="btn-chip" data-sample="old_nic">Old NIC (Front)</button>
+        <button type="button" class="btn-chip" data-sample="old_nic_back">Old NIC Backside (නම / පදිංචිය)</button>
+        <button type="button" class="btn-chip" data-sample="driving_licence">SL Driving Licence</button>
+      </div>
+
+      <!-- PREVIEW SECTION (Always visible like mockup, updates on upload) -->
+      <h3 class="preview-heading">Preview</h3>
+      <div id="previewContainer" class="preview-card">
         <div class="preview-toolbar">
-          <span id="fileNameLabel" class="file-name-label">id_card.jpg</span>
+          <span id="fileNameLabel" class="file-name-label">NIC image</span>
           <div class="preview-actions">
-            <button type="button" id="rotateBtn" class="btn btn-secondary btn-sm" title="Rotate 90 degrees clockwise and re-scan">
+            <button type="button" id="rotateBtn" class="btn-toolbar-secondary" title="Rotate 90 degrees clockwise and re-scan">
               &#8635; Rotate 90&deg;
             </button>
-            <button type="button" id="rescanBtn" class="btn btn-primary btn-sm">
-              &#9889; Re-Scan Image
+            <button type="button" id="rescanBtn" class="btn-rescan">
+              Re-Scan
             </button>
           </div>
         </div>
-        <div class="image-frame">
-          <img id="previewImage" src="" alt="Uploaded Sri Lankan ID card preview" />
+        <div class="preview-body">
+          <div id="previewPlaceholder" class="preview-placeholder">
+            NIC Image Here
+          </div>
+          <img id="previewImage" class="hidden" src="" alt="Uploaded Sri Lankan ID card preview" />
           <div id="scanOverlay" class="scan-overlay hidden">
             <div class="scanner-beam"></div>
             <p>Scanning ID Card details...</p>
@@ -93,215 +110,204 @@
       </div>
     </section>
 
-    <!-- RIGHT COLUMN: EXTRACTED TEXT DATA & COPY TO SHEET -->
-    <section class="panel" aria-labelledby="extracted-heading">
-      <div class="panel-header">
-        <div>
-          <h2 id="extracted-heading">2. Extracted ID Card Data (Front &amp; Backside)</h2>
-          <p class="panel-sub">Review or edit any field below, then copy directly into Excel or Google Sheets.</p>
-        </div>
-        <div id="docTypeBadge" class="status-pill status-neutral">No Card Scanned</div>
-      </div>
+    <!-- SECTION 2: EXTRACTED ID CARD DATA (FRONT & BACKSIDE) -->
+    <section class="flow-section" aria-labelledby="extracted-heading">
+      <h2 id="extracted-heading" class="section-title">2. &nbsp;Extracted ID Card Data (Front &amp; Backside)</h2>
 
       <div id="warningsBox" class="warnings-box hidden" role="status" aria-live="polite"></div>
 
-      <!-- CORE EXTRACTED FIELDS -->
-      <div class="fields-grid">
-        <!-- 1. Name (නම) -->
-        <div class="field-card">
-          <div class="field-header">
-            <label for="fieldName">Name / නම (English)</label>
-            <span class="verify-tag verified">Auto-Spaced</span>
+      <!-- TWO-COLUMN CARD LAYOUT MATCHING MOCKUP -->
+      <div class="extracted-columns">
+        <!-- LEFT CARD: 1. Name, 2. Date of Birth, 3. Birth Place -->
+        <div class="data-group-card">
+          <!-- 1. Name / නම -->
+          <div class="numbered-field-block">
+            <div class="field-title-row">
+              <span class="field-num-title">1. &nbsp;Name / <span class="si-text">නම</span></span>
+              <span class="verify-tag verified">Auto-Spaced</span>
+            </div>
+
+            <label for="fieldName" class="sub-caption">(English)</label>
+            <div class="pill-input-row">
+              <input type="text" id="fieldName" placeholder="Full Name in English..." />
+              <button type="button" class="btn-inline-copy" data-copy-target="fieldName" title="Copy English Name">Copy</button>
+            </div>
+
+            <label for="fieldNameNative" class="sub-caption">(Sinhala)</label>
+            <div class="pill-input-row">
+              <input type="text" id="fieldNameNative" placeholder="සිංහල / தமிழ் නම..." />
+              <button type="button" class="btn-inline-copy" data-copy-target="fieldNameNative" title="Copy Sinhala Name">Copy</button>
+            </div>
           </div>
-          <div class="field-input-group">
-            <input type="text" id="fieldName" placeholder="Full Name in English..." />
-            <button type="button" class="btn btn-copy" data-copy-target="fieldName" title="Copy Name">
-              Copy
-            </button>
+
+          <!-- 2. Date of Birth / උපත -->
+          <div class="numbered-field-block">
+            <div class="field-title-row">
+              <label for="fieldDob" class="field-num-title">2. &nbsp;Date of Birth / <span class="si-text">උපත</span></label>
+              <span id="dobVerifyBadge" class="verify-tag"></span>
+            </div>
+            <div class="pill-input-row has-icon">
+              <input type="text" id="fieldDob" placeholder="YYYY-MM-DD" />
+              <span class="calendar-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </span>
+              <button type="button" class="btn-inline-copy" data-copy-target="fieldDob" title="Copy Date of Birth">Copy</button>
+            </div>
           </div>
-          <!-- Sinhala / Tamil Name (නම / பெயர்) -->
-          <div class="sub-field-row">
-            <label for="fieldNameNative" class="sub-label">නම (Sinhala / Tamil):</label>
-            <div class="field-input-group">
-              <input type="text" id="fieldNameNative" placeholder="සිංහල / தமிழ் නම (Old NIC Backside)..." />
-              <button type="button" class="btn btn-copy btn-sm" data-copy-target="fieldNameNative" title="Copy Sinhala/Tamil Name">
-                Copy
-              </button>
+
+          <!-- 3. Birth Place / උපන් ස්ථානය -->
+          <div class="numbered-field-block">
+            <div class="field-title-row">
+              <label for="fieldBirthPlace" class="field-num-title">3. &nbsp;Birth Place / <span class="si-text">උපන් ස්ථානය</span></label>
+            </div>
+            <div class="pill-input-row">
+              <input type="text" id="fieldBirthPlace" placeholder="e.g. පොලොන්නරුව / කුරුණෑගල / DIKOYA" />
+              <button type="button" class="btn-inline-copy" data-copy-target="fieldBirthPlace" title="Copy Birth Place">Copy</button>
             </div>
           </div>
         </div>
 
-        <!-- 2. Date of Birth (උපත) -->
-        <div class="field-card">
-          <div class="field-header">
-            <label for="fieldDob">Date of Birth / උපත</label>
-            <span id="dobVerifyBadge" class="verify-tag"></span>
-          </div>
-          <div class="field-input-group">
-            <input type="text" id="fieldDob" placeholder="YYYY-MM-DD" />
-            <button type="button" class="btn btn-copy" data-copy-target="fieldDob" title="Copy Date of Birth">
-              Copy
-            </button>
-          </div>
-          <div class="sub-field-row">
-            <label for="fieldBirthPlace" class="sub-label">Birth Place / උපන් ස්ථානය (දීය):</label>
-            <div class="field-input-group">
-              <input type="text" id="fieldBirthPlace" placeholder="e.g. පොලොන්නරුව / කොළඹ" />
-              <button type="button" class="btn btn-copy btn-sm" data-copy-target="fieldBirthPlace" title="Copy Birth Place">
-                Copy
-              </button>
+        <!-- RIGHT STACK: [Card A: 4. Sex & 5. ID Card No] + [Card B: 6. Address] -->
+        <div class="right-cards-stack">
+          <!-- TOP RIGHT CARD: 4. Sex & 5. ID Card No -->
+          <div class="data-group-card">
+            <!-- 4. Sex / ස්ත්‍රී • පුරුෂ -->
+            <div class="numbered-field-block">
+              <div class="field-title-row">
+                <label for="fieldSex" class="field-num-title">4. &nbsp;Sex / <span class="si-text">ස්ත්‍රී &bull; පුරුෂ</span></label>
+                <span id="sexVerifyBadge" class="verify-tag"></span>
+              </div>
+              <div class="pill-input-row">
+                <input type="text" id="fieldSex" placeholder="Male / Female (පුරුෂ / ස්ත්‍රී)" />
+                <button type="button" class="btn-inline-copy" data-copy-target="fieldSex" title="Copy Sex">Copy</button>
+              </div>
+              <div id="sexNativeHint" class="nic-conversion-hint"></div>
             </div>
-          </div>
-        </div>
 
-        <!-- 3. Sex (ස්ත්‍රී / පුරුෂ) -->
-        <div class="field-card">
-          <div class="field-header">
-            <label for="fieldSex">Sex / ස්ත්‍රී &bull; පුරුෂ</label>
-            <span id="sexVerifyBadge" class="verify-tag"></span>
-          </div>
-          <div class="field-input-group">
-            <input type="text" id="fieldSex" placeholder="Male / Female (පුරුෂ / ස්ත්‍රී)" />
-            <button type="button" class="btn btn-copy" data-copy-target="fieldSex" title="Copy Sex">
-              Copy
-            </button>
-          </div>
-          <div id="sexNativeHint" class="nic-conversion-hint"></div>
-        </div>
+            <!-- 5. ID Card No -->
+            <div class="numbered-field-block">
+              <div class="field-title-row">
+                <span class="field-num-title">5. &nbsp;ID Card No</span>
+                <span id="nicFormatBadge" class="verify-tag"></span>
+              </div>
 
-        <!-- 4. ID Card No / Backside Serial No -->
-        <div class="field-card">
-          <div class="field-header">
-            <label for="fieldIdNo">ID Card No / Serial No</label>
-            <span id="nicFormatBadge" class="verify-tag"></span>
-          </div>
-          <div class="field-input-group">
-            <input type="text" id="fieldIdNo" placeholder="e.g. 197025101155, 927851423V, or E 7712964" />
-            <button type="button" id="decodeNicBtn" class="btn btn-secondary btn-sm" title="Decode DOB & Sex from NIC number">
-              Verify NIC
-            </button>
-            <button type="button" class="btn btn-copy" data-copy-target="fieldIdNo" title="Copy ID Card No">
-              Copy
-            </button>
-          </div>
-          <div id="nicConversionHint" class="nic-conversion-hint hidden"></div>
-          <div class="sub-field-row">
-            <label for="fieldDateOfIssue" class="sub-label">Date of Issue / නිකුත් කළ දිනය:</label>
-            <div class="field-input-group">
-              <input type="text" id="fieldDateOfIssue" placeholder="YYYY-MM-DD (Smart NIC Backside)" />
-              <button type="button" class="btn btn-copy btn-sm" data-copy-target="fieldDateOfIssue" title="Copy Date of Issue">
-                Copy
-              </button>
-            </div>
-          </div>
-        </div>
+              <label for="fieldIdNo" class="sub-caption">Card No</label>
+              <div class="pill-input-row">
+                <input type="text" id="fieldIdNo" placeholder="e.g. 200285701548 or 923404783V" />
+                <button type="button" id="decodeNicBtn" class="btn-inline-action" title="Verify & Decode DOB/Sex from NIC">Verify</button>
+                <button type="button" class="btn-inline-copy" data-copy-target="fieldIdNo" title="Copy ID Card No">Copy</button>
+              </div>
+              <div id="nicConversionHint" class="nic-conversion-hint hidden"></div>
 
-        <!-- 5. Residential Address (පදිංචිය) - Full Width for Old NIC Backside -->
-        <div class="field-card field-card-full">
-          <div class="field-header">
-            <label for="fieldAddress">Address / පදිංචිය (Old NIC Backside)</label>
-            <span id="cardSideBadge" class="verify-tag"></span>
-          </div>
-          <div class="address-dual-grid">
-            <div>
-              <label for="fieldAddress" class="sub-label">Address (English):</label>
-              <div class="field-input-group">
-                <input type="text" id="fieldAddress" placeholder="Address in English..." />
-                <button type="button" class="btn btn-copy" data-copy-target="fieldAddress" title="Copy English Address">
-                  Copy
-                </button>
+              <label for="fieldDateOfIssue" class="sub-caption">Date of Issue</label>
+              <div class="pill-input-row">
+                <input type="text" id="fieldDateOfIssue" placeholder="YYYY-MM-DD" />
+                <button type="button" class="btn-inline-copy" data-copy-target="fieldDateOfIssue" title="Copy Date of Issue">Copy</button>
               </div>
             </div>
-            <div>
-              <label for="fieldAddressNative" class="sub-label">පදිංචිය (Sinhala / Tamil):</label>
-              <div class="field-input-group">
+          </div>
+
+          <!-- BOTTOM RIGHT CARD: 6. Address / පදිංචිය -->
+          <div class="data-group-card">
+            <div class="numbered-field-block">
+              <div class="field-title-row">
+                <span class="field-num-title">6. &nbsp;Address / <span class="si-text">පදිංචිය</span></span>
+                <span id="cardSideBadge" class="verify-tag"></span>
+              </div>
+
+              <label for="fieldAddress" class="sub-caption">Address (English)</label>
+              <div class="pill-input-row">
+                <input type="text" id="fieldAddress" placeholder="Address in English..." />
+                <button type="button" class="btn-inline-copy" data-copy-target="fieldAddress" title="Copy English Address">Copy</button>
+              </div>
+
+              <label for="fieldAddressNative" class="sub-caption">(Sinhala)</label>
+              <div class="pill-input-row">
                 <input type="text" id="fieldAddressNative" placeholder="පදිංචි ලිපිනය (සිංහල / தமிழ்)..." />
-                <button type="button" class="btn btn-copy" data-copy-target="fieldAddressNative" title="Copy Sinhala/Tamil Address">
-                  Copy
-                </button>
+                <button type="button" class="btn-inline-copy" data-copy-target="fieldAddressNative" title="Copy Sinhala Address">Copy</button>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- TEXT-BASED BLOCK & ONE-CLICK COPY FOR SPREADSHEET -->
-      <div class="text-output-section">
-        <div class="text-output-header">
-          <label for="rawTextBlock">Text Summary &amp; Spreadsheet Row Preview</label>
-          <div class="format-toggle">
-            <label>
-              <input type="radio" name="textFormat" value="tsv" checked />
-              Spreadsheet Row (Tab-Separated for Excel / Google Sheets)
-            </label>
-            <label>
-              <input type="radio" name="textFormat" value="lines" />
-              Key : Value Lines (English + Sinhala)
-            </label>
-          </div>
-        </div>
-        <textarea id="rawTextBlock" rows="5" readonly placeholder="Extracted text summary will appear here automatically..."></textarea>
-
+      <!-- QUICK COPY BAR & COLLAPSIBLE TEXT PREVIEW -->
+      <div class="quick-actions-card">
         <div class="action-bar">
-          <button type="button" id="copySheetRowBtn" class="btn btn-primary btn-lg">
-            &#128203; Copy Row for Sheet (Paste into Excel / Google Sheets)
+          <button type="button" id="copySheetRowBtn" class="btn-primary-blue">
+            &#128203; Copy Row for Sheet (Excel / Google Sheets)
           </button>
-          <button type="button" id="copyTextBlockBtn" class="btn btn-secondary">
+          <button type="button" id="addToSheetQueueBtn" class="btn-teal">
+            + Add to Sheet List Below
+          </button>
+          <button type="button" id="copyTextBlockBtn" class="btn-neutral">
             Copy Text Summary
           </button>
-          <button type="button" id="addToSheetQueueBtn" class="btn btn-accent">
-            + Add to Sheet Table Below
-          </button>
         </div>
+
+        <details class="text-preview-Collapsible">
+          <summary>View Raw Text &amp; Spreadsheet Row Preview</summary>
+          <div class="text-output-header">
+            <div class="format-toggle">
+              <label>
+                <input type="radio" name="textFormat" value="tsv" checked />
+                Spreadsheet Row (Tab-Separated)
+              </label>
+              <label>
+                <input type="radio" name="textFormat" value="lines" />
+                Key : Value Lines (English + Sinhala)
+              </label>
+            </div>
+          </div>
+          <textarea id="rawTextBlock" rows="4" readonly placeholder="Extracted text summary will appear here automatically..."></textarea>
+        </details>
       </div>
     </section>
-  </main>
 
-  <!-- BOTTOM SECTION: ACCUMULATED SHEET TABLE FOR MULTI-CARD COPY & CSV EXPORT -->
-  <section class="container panel sheet-panel" aria-labelledby="sheet-table-caption">
-    <div class="panel-header">
-      <div>
-        <h2 id="sheet-table-caption">3. Scanned ID Cards Sheet List (<span id="rowCountLabel">0</span> rows)</h2>
-        <p class="panel-sub">Each scanned card (Front or Backside) is added here so you can copy multiple rows at once into your sheet.</p>
-      </div>
-      <div class="sheet-actions">
-        <button type="button" id="copyAllRowsBtn" class="btn btn-primary">
-          &#128203; Copy All Rows for Sheet (No Headers)
+    <!-- SECTION 3: SCANNED ID CARDS SHEET LIST (Matches Mockup Table) -->
+    <section class="flow-section sheet-section" aria-labelledby="sheet-table-caption">
+      <h2 id="sheet-table-caption" class="section-title">3. &nbsp;Scanned ID Cards Sheet List (<span id="rowCountLabel">0</span>)</h2>
+
+      <div class="sheet-toolbar">
+        <button type="button" id="copyAllRowsBtn" class="btn-primary-blue btn-sm">
+          &#128203; Copy All Rows for Sheet
         </button>
-        <button type="button" id="copyAllWithHeadersBtn" class="btn btn-secondary">
+        <button type="button" id="copyAllWithHeadersBtn" class="btn-neutral btn-sm">
           Copy All with Headers
         </button>
-        <button type="button" id="downloadCsvBtn" class="btn btn-secondary">
+        <button type="button" id="downloadCsvBtn" class="btn-neutral btn-sm">
           &#11015; Download CSV
         </button>
-        <button type="button" id="clearTableBtn" class="btn btn-danger-outline">
+        <button type="button" id="clearTableBtn" class="btn-red-pill btn-sm">
           Clear List
         </button>
       </div>
-    </div>
 
-    <div tabindex="0" role="region" aria-labelledby="sheet-table-caption" class="table-wrapper">
-      <table id="sheetTable">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Name (නම)</th>
-            <th>Date of Birth (උපත)</th>
-            <th>Sex (ස්ත්‍රී/පුරුෂ)</th>
-            <th>ID Card No</th>
-            <th>Address (පදිංචිය)</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="sheetTableBody">
-          <tr class="empty-row">
-            <th scope="row">-</th>
-            <td colspan="6">No ID cards scanned yet. Upload an ID card image or click a Sample Card above to begin.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+      <div tabindex="0" role="region" aria-labelledby="sheet-table-caption" class="table-wrapper">
+        <table id="sheetTable">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Name<br /><span class="th-sub">නම</span></th>
+              <th>Date of Birth<br /><span class="th-sub">උපත</span></th>
+              <th>Sex<br /><span class="th-sub">(ස්ත්‍රී / පුරුෂ)</span></th>
+              <th>ID Card No</th>
+              <th>Address<br /><span class="th-sub">පදිංචිය</span></th>
+              <th class="th-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="sheetTableBody">
+            <!-- Populated by app.js with 01., 02., etc. -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 

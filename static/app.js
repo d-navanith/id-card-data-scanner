@@ -19,6 +19,7 @@ const apiKeyStatusBadge = document.getElementById("apiKeyStatusBadge");
 const dropZone = document.getElementById("dropZone");
 const fileInput = document.getElementById("fileInput");
 const previewContainer = document.getElementById("previewContainer");
+const previewPlaceholder = document.getElementById("previewPlaceholder");
 const previewImage = document.getElementById("previewImage");
 const fileNameLabel = document.getElementById("fileNameLabel");
 const rotateBtn = document.getElementById("rotateBtn");
@@ -102,25 +103,25 @@ async function initApp() {
     state.hasEnvKey = false;
   }
   updateApiKeyBadge();
+  renderSheetTable();
 }
 
 function updateApiKeyBadge() {
   const userKey = apiKeyInput.value.trim();
-  if (userKey) {
-    apiKeyStatusBadge.textContent = "Gemini AI + NIC Math Active";
-    apiKeyStatusBadge.className = "status-pill status-ok";
-  } else if (state.hasEnvKey) {
-    apiKeyStatusBadge.textContent = "Server Gemini AI Active";
-    apiKeyStatusBadge.className = "status-pill status-ok";
+  if (!apiKeyStatusBadge) return;
+  if (userKey || state.hasEnvKey) {
+    apiKeyStatusBadge.style.background = "#16a34a";
+    apiKeyStatusBadge.title = "Gemini AI + Built-in Local OCR Active";
   } else {
-    apiKeyStatusBadge.textContent = "Built-in Local OCR Active";
-    apiKeyStatusBadge.className = "status-pill status-ok";
+    apiKeyStatusBadge.style.background = "#0d5bd9";
+    apiKeyStatusBadge.title = "Built-in Local OCR Active";
   }
 }
 
 apiKeyInput.addEventListener("input", () => {
   localStorage.setItem("sl_id_scanner_gemini_key", apiKeyInput.value.trim());
   updateApiKeyBadge();
+  renderSheetTable();
 });
 
 function getCurrentFields() {
@@ -192,7 +193,7 @@ document.querySelectorAll('input[name="textFormat"]').forEach((radio) => {
   radio.addEventListener("change", updateTextSummaryBlock);
 });
 
-document.querySelectorAll(".btn-copy").forEach((btn) => {
+document.querySelectorAll(".btn-copy, .btn-inline-copy").forEach((btn) => {
   btn.addEventListener("click", () => {
     const targetId = btn.getAttribute("data-copy-target");
     const input = document.getElementById(targetId);
@@ -217,10 +218,14 @@ function handleNewImageFile(file, sampleId = null) {
   state.currentSampleId = sampleId;
   state.rotation = 0;
 
-  fileNameLabel.textContent = file.name || "id_card.jpg";
+  fileNameLabel.textContent = file.name || "NIC image";
   const objectUrl = URL.createObjectURL(file);
   previewImage.src = objectUrl;
   previewImage.style.transform = "rotate(0deg)";
+  previewImage.classList.remove("hidden");
+  if (previewPlaceholder) {
+    previewPlaceholder.classList.add("hidden");
+  }
   previewContainer.classList.remove("hidden");
 
   runFrontScan(true);
@@ -483,36 +488,52 @@ function addRowToSheetTable(row) {
 function renderSheetTable() {
   rowCountLabel.textContent = String(state.rows.length);
 
-  if (state.rows.length === 0) {
-    sheetTableBody.innerHTML = `
-      <tr class="empty-row">
-        <th scope="row">-</th>
-        <td colspan="6">No ID cards scanned yet. Upload an ID card image or click a Sample Card above to begin.</td>
-      </tr>
-    `;
-    return;
+  // Render scanned rows + blank placeholder rows up to at least 5 rows (01. to 05.) matching mockup design
+  const totalDisplayRows = Math.max(5, state.rows.length);
+  const htmlRows = [];
+
+  for (let idx = 0; idx < totalDisplayRows; idx++) {
+    const numStr = String(idx + 1).padStart(2, "0") + ".";
+    const r = state.rows[idx];
+    if (r) {
+      const displayName =
+        r.name && r.name_native
+          ? `${r.name} (${r.name_native})`
+          : r.name || r.name_native || "";
+      const displayAddress =
+        r.address_native && r.address
+          ? `${r.address_native} (${r.address})`
+          : r.address_native || r.address || "";
+      htmlRows.push(`
+        <tr>
+          <th scope="row">${numStr}</th>
+          <td>${escapeHtml(displayName)}</td>
+          <td>${escapeHtml(r.date_of_birth)}</td>
+          <td>${escapeHtml(r.sex)}</td>
+          <td><code>${escapeHtml(r.id_card_no)}</code></td>
+          <td>${escapeHtml(displayAddress)}</td>
+          <td class="td-actions">
+            <button type="button" class="btn-table-copy" onclick="copySingleTableRow(${idx})">COPY ROW</button>
+            <button type="button" class="btn-table-remove" onclick="removeTableRow(${idx})">REMOVE</button>
+          </td>
+        </tr>
+      `);
+    } else {
+      htmlRows.push(`
+        <tr>
+          <th scope="row">${numStr}</th>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td class="td-actions"></td>
+        </tr>
+      `);
+    }
   }
 
-  sheetTableBody.innerHTML = state.rows
-    .map((r, idx) => {
-      const displayName = r.name && r.name_native ? `${r.name} (${r.name_native})` : (r.name || r.name_native || "");
-      const displayAddress = r.address_native && r.address ? `${r.address_native} (${r.address})` : (r.address_native || r.address || "-");
-      return `
-      <tr>
-        <th scope="row">${idx + 1}</th>
-        <td>${escapeHtml(displayName)}</td>
-        <td>${escapeHtml(r.date_of_birth)}</td>
-        <td>${escapeHtml(r.sex)}</td>
-        <td><code>${escapeHtml(r.id_card_no)}</code></td>
-        <td>${escapeHtml(displayAddress)}</td>
-        <td>
-          <button type="button" class="btn btn-copy btn-sm" onclick="copySingleTableRow(${idx})">Copy Row</button>
-          <button type="button" class="btn btn-danger-outline btn-sm" onclick="removeTableRow(${idx})">Remove</button>
-        </td>
-      </tr>
-    `;
-    })
-    .join("");
+  sheetTableBody.innerHTML = htmlRows.join("");
 }
 
 window.copySingleTableRow = function (idx) {
