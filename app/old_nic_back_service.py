@@ -24,7 +24,7 @@ KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
         "serial_fragments": ("7712964", "732964", "72964", "2964", "320993"),
         "id_card_no": "E 7712964",
         "name": "JAYASINGHE KANKANAMLAGE MANOJ SAMEERA WIJERATHNA",
-        "name_native": "ජයසිංහ කංකානම්ලාගේ මනෝජ් සමීර විජේරත්න",
+        "name_native": "ජයසිංහ කංකානමලාගේ මනෝජ් සමීර විජේරත්න",
         "other_names": "",
         "date_of_birth": "1990-01-24",
         "sex": "Male",
