@@ -1,0 +1,23 @@
+# Virtual environment
+.venv/
+venv/
+ENV/
+
+# Environment secrets
+.env
+
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Reference sample archives & extracted sample repos
+*.zip
+samples/
+
+# Runtime uploads & temporary files
+uploads/
+*.log
+.DS_Store
+Thumbs.db
