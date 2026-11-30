@@ -119,3 +119,12 @@ async def get_sample_card_image(sample_id: str) -> Response:
         raise HTTPException(status_code=404, detail="Unknown sample card ID")
     img_bytes = generate_sample_card_image(sample_id)
     return Response(content=img_bytes, media_type="image/jpeg")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    server_port = int(os.getenv("PORT", os.getenv("HTTP_PLATFORM_PORT", "8000")))
+    server_host = os.getenv("HOST", "0.0.0.0")
+    print(f"Starting server on {server_host}:{server_port}")
+    uvicorn.run("main:app", host=server_host, port=server_port, reload=False)
