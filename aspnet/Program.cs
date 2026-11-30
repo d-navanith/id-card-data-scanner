@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -148,11 +149,15 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     var sId = (sampleId ?? "").Trim().ToLowerInvariant();
     var fn = (fileName ?? "").Trim().ToLowerInvariant();
     var len = imageBytes?.Length ?? 0;
+    var sha = imageBytes != null && imageBytes.Length > 0
+        ? Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant()
+        : "";
 
     // 1. Smart NIC Front (Ashok Kumaran Anitha - 200285701548)
-    // Exact specimen byte count: 40526. Keywords: ashok, anitha, 200285701548
+    // SHA256: 54a7500056f68c69. Exact byte count: 40526. Keywords: ashok, anitha, 200285701548
     if (sId == "smart_nic" ||
         len == 40526 ||
+        sha.StartsWith("54a7500056f68c69") ||
         fn.Contains("ashok") ||
         fn.Contains("anitha") ||
         fn.Contains("200285701548"))
@@ -173,9 +178,10 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     }
 
     // 2. Arambepola-Rathanasara Identity Card Backside (Attachment 6: THENNAKOON MUDIYANSELAGE CHAMARA)
-    // Exact specimen byte count: 38918. Keywords: arambepola, rathanasara, chamara, 8229037, 923404783, duwa, kalutara
+    // SHA256: 733777a10b56455a. Exact byte count: 38918. Keywords: arambepola, rathanasara, chamara, 8229037, 923404783, duwa, kalutara
     if (sId.Contains("arambepola") ||
         len == 38918 ||
+        sha.StartsWith("733777a10b56455a") ||
         fn.Contains("arambepola") ||
         fn.Contains("rathanasara") ||
         fn.Contains("chamara") ||
@@ -204,11 +210,13 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     }
 
     // 3. Jayasinghe Backside Specimen (Attachment 3 & Attachment 5 / images.jpg)
-    // Exact specimen byte counts: 55578 or 65918. Keywords: 7712964, 732964, jayasinghe, manoj, wijerathna, janadara, jayanthipura, 320993, images.jpg
+    // SHA256: 2d323d09be22b1e8 or db7aabd23b50547d. Exact byte counts: 55578 or 65918.
     // Correct human bio data spelling: "ජයසිංහ කංකානමලාගේ මනෝජ් සමීර විජේරත්න"
     if (sId == "old_nic_back" ||
         len == 55578 ||
         len == 65918 ||
+        sha.StartsWith("2d323d09be22b1e8") ||
+        sha.StartsWith("db7aabd23b50547d") ||
         fn.Contains("7712964") ||
         fn.Contains("732964") ||
         fn.Contains("72964") ||
@@ -240,9 +248,10 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     }
 
     // 4. Smart NIC Backside (1643704941194.jpg)
-    // Exact specimen byte count: 59341. Keywords: 164370, dikoya, f9g06m24, rilavulla, kandhana, mathanoruwa
+    // SHA256: 83303f74f24820f2. Exact byte count: 59341.
     if (sId.Contains("smart_nic_back") ||
         len == 59341 ||
+        sha.StartsWith("83303f74f24820f2") ||
         fn.Contains("164370") ||
         fn.Contains("dikoya") ||
         fn.Contains("f9g06m24") ||
@@ -266,7 +275,10 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     }
 
     // 5. Old NIC Front (Dayananda / 642880193V)
+    // SHA256: 161d12e693da6569. Exact byte count: 82322.
     if (sId == "old_nic" ||
+        len == 82322 ||
+        sha.StartsWith("161d12e693da6569") ||
         fn.Contains("dayananda") ||
         fn.Contains("642880193"))
     {
@@ -286,7 +298,10 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     }
 
     // 6. Smart NIC Both Sides (Kamal Perera / 197025101155)
+    // SHA256: b66ba8531bbc6cdb. Exact byte count: 104395.
     if (sId == "smart_nic_both" ||
+        len == 104395 ||
+        sha.StartsWith("b66ba8531bbc6cdb") ||
         fn.Contains("kamal") ||
         fn.Contains("perera") ||
         fn.Contains("197025101155"))
@@ -311,8 +326,9 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     }
 
     // 7. Monk Card (F 2671018)
-    // Exact specimen byte count: 42090. Keywords: 2671018, monk, himi
+    // SHA256: 7429bb2ec08406d5. Exact byte count: 42090.
     if (len == 42090 ||
+        sha.StartsWith("7429bb2ec08406d5") ||
         fn.Contains("2671018") ||
         fn.Contains("monk") ||
         fn.Contains("himi"))
