@@ -21,3 +21,10 @@ uploads/
 *.log
 .DS_Store
 Thumbs.db
+
+# ASP.NET build & publish outputs
+aspnet/bin/
+aspnet/obj/
+aspnet/wwwroot/
+monsterasp_package/
+monsterasp_package_sc/
