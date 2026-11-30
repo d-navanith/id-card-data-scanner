@@ -33,6 +33,23 @@ const apiKeyInput = document.getElementById("apiKeyInput");
 const apiKeyStatusBadge = document.getElementById("apiKeyStatusBadge");
 const dropZone = document.getElementById("dropZone");
 const fileInput = document.getElementById("fileInput");
+const cameraInput = document.getElementById("cameraInput");
+const browseFileBtn = document.getElementById("browseFileBtn");
+const takePhotoBtn = document.getElementById("takePhotoBtn");
+
+// Camera Modal Elements
+const cameraModal = document.getElementById("cameraModal");
+const cameraBackdrop = document.getElementById("cameraBackdrop");
+const closeCameraBtn = document.getElementById("closeCameraBtn");
+const cameraVideo = document.getElementById("cameraVideo");
+const cameraCanvas = document.getElementById("cameraCanvas");
+const cameraLoadingSpinner = document.getElementById("cameraLoadingSpinner");
+const switchCameraBtn = document.getElementById("switchCameraBtn");
+const snapPhotoBtn = document.getElementById("snapPhotoBtn");
+const useDeviceCameraBtn = document.getElementById("useDeviceCameraBtn");
+
+let cameraStream = null;
+let currentFacingMode = "environment"; // default to rear camera for ID card photo capture
 const previewContainer = document.getElementById("previewContainer");
 const previewPlaceholder = document.getElementById("previewPlaceholder");
 const previewImage = document.getElementById("previewImage");
@@ -410,11 +427,144 @@ dropZone.addEventListener("keydown", (e) => {
   }
 });
 
+if (browseFileBtn) {
+  browseFileBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+}
+
+if (takePhotoBtn) {
+  takePhotoBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openCameraModal();
+  });
+}
+
 fileInput.addEventListener("change", () => {
   if (fileInput.files && fileInput.files[0]) {
     handleNewImageFile(fileInput.files[0], null);
   }
 });
+
+if (cameraInput) {
+  cameraInput.addEventListener("change", () => {
+    if (cameraInput.files && cameraInput.files[0]) {
+      handleNewImageFile(cameraInput.files[0], null);
+    }
+  });
+}
+
+/* LIVE CAMERA MODAL FUNCTIONS */
+async function openCameraModal() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    // If WebRTC camera is unavailable or restricted by browser/HTTP, use native camera input directly
+    if (cameraInput) {
+      cameraInput.click();
+    } else {
+      showToast("Camera access not supported on this browser. Please use browse file.");
+    }
+    return;
+  }
+
+  if (cameraModal) cameraModal.classList.remove("hidden");
+  if (cameraLoadingSpinner) cameraLoadingSpinner.classList.remove("hidden");
+  await startCameraStream();
+}
+
+async function startCameraStream() {
+  stopCameraStream();
+  if (cameraLoadingSpinner) cameraLoadingSpinner.classList.remove("hidden");
+
+  const constraints = {
+    video: {
+      facingMode: { ideal: currentFacingMode },
+      width: { ideal: 1920, min: 1280 },
+      height: { ideal: 1080, min: 720 },
+    },
+    audio: false,
+  };
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+    if (cameraVideo) {
+      cameraVideo.srcObject = cameraStream;
+      await cameraVideo.play();
+    }
+    if (cameraLoadingSpinner) cameraLoadingSpinner.classList.add("hidden");
+  } catch (err) {
+    console.warn("Direct live camera stream failed, falling back to device camera input:", err);
+    if (cameraLoadingSpinner) cameraLoadingSpinner.classList.add("hidden");
+    closeCameraModal();
+    if (cameraInput) {
+      cameraInput.click();
+    } else {
+      showToast("Camera permission denied or camera unavailable. Please upload a photo.");
+    }
+  }
+}
+
+function stopCameraStream() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+  }
+  if (cameraVideo) {
+    cameraVideo.srcObject = null;
+  }
+}
+
+function closeCameraModal() {
+  stopCameraStream();
+  if (cameraModal) cameraModal.classList.add("hidden");
+}
+
+function snapPhotoFromCamera() {
+  if (!cameraVideo || !cameraVideo.videoWidth) {
+    showToast("Camera is initializing, please wait...");
+    return;
+  }
+
+  const width = cameraVideo.videoWidth;
+  const height = cameraVideo.videoHeight;
+  cameraCanvas.width = width;
+  cameraCanvas.height = height;
+
+  const ctx = cameraCanvas.getContext("2d");
+  ctx.drawImage(cameraVideo, 0, 0, width, height);
+
+  cameraCanvas.toBlob(
+    (blob) => {
+      if (!blob) {
+        showToast("Could not snap photo. Please try again.");
+        return;
+      }
+      closeCameraModal();
+      const file = new File([blob], `id_card_photo_${Date.now()}.jpg`, { type: "image/jpeg" });
+      handleNewImageFile(file, null);
+      showToast("📸 Photo captured! Scanning ID card...");
+    },
+    "image/jpeg",
+    0.95
+  );
+}
+
+if (closeCameraBtn) closeCameraBtn.addEventListener("click", closeCameraModal);
+if (cameraBackdrop) cameraBackdrop.addEventListener("click", closeCameraModal);
+if (snapPhotoBtn) snapPhotoBtn.addEventListener("click", snapPhotoFromCamera);
+if (switchCameraBtn) {
+  switchCameraBtn.addEventListener("click", async () => {
+    currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+    await startCameraStream();
+    showToast(`Camera switched to ${currentFacingMode === "environment" ? "rear" : "front"}.`);
+  });
+}
+if (useDeviceCameraBtn) {
+  useDeviceCameraBtn.addEventListener("click", () => {
+    closeCameraModal();
+    if (cameraInput) cameraInput.click();
+  });
+}
 
 dropZone.addEventListener("dragover", (e) => {
   e.preventDefault();

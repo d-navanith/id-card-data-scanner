@@ -272,6 +272,69 @@ summary,
   font-weight: 600;
 }
 
+/* Dedicated Action Buttons inside Drop Zone: Browse & Take Photo */
+.drop-action-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0.95rem 0 0.75rem;
+  flex-wrap: wrap;
+}
+
+.btn-drop-action {
+  background: #ffffff;
+  color: #111827;
+  border: 1.5px solid #d4d4d8;
+  border-radius: 999px;
+  padding: 0.52rem 1.25rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: all 0.15s ease;
+}
+
+.btn-drop-action:hover {
+  border-color: var(--blue-btn);
+  background: #f0f4fd;
+  transform: translateY(-1px);
+}
+
+.btn-drop-camera {
+  background: var(--brand-teal);
+  color: #ffffff;
+  border-color: var(--brand-teal);
+  box-shadow: 0 3px 10px rgba(29, 107, 109, 0.25);
+}
+
+.btn-drop-camera:hover {
+  background: #155254;
+  border-color: #155254;
+  color: #ffffff;
+}
+
+.btn-action-icon {
+  font-size: 1rem;
+}
+
+@media (max-width: 480px) {
+  .drop-action-buttons {
+    width: 100%;
+    gap: 0.5rem;
+  }
+  .btn-drop-action {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-height: 42px;
+    justify-content: center;
+    font-size: 0.82rem;
+    padding: 0.5rem 0.65rem;
+  }
+}
+
 .drop-hint {
   margin: 0.45rem 0 0;
   font-size: 0.8rem;
@@ -1345,5 +1408,286 @@ tbody td {
     text-align: center;
     border-radius: 10px;
     font-size: 0.84rem;
+  }
+}
+
+/* =========================================================
+   LIVE CAMERA CAPTURE MODAL
+   Allows mobile & desktop webcam/camera capture with alignment guide
+========================================================= */
+.camera-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.camera-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.camera-modal-card {
+  position: relative;
+  background: #18181b;
+  color: #ffffff;
+  border-radius: 20px;
+  width: 100%;
+  max-width: 640px;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #3f3f46;
+  z-index: 1001;
+}
+
+.camera-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.25rem;
+  background: #111827;
+  border-bottom: 1px solid #27272a;
+}
+
+.camera-modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #ffffff;
+}
+
+.btn-camera-close {
+  background: #27272a;
+  border: none;
+  color: #e4e4e7;
+  font-size: 1.1rem;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease;
+}
+
+.btn-camera-close:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.camera-viewport-container {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 440px;
+  background: #000000;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#cameraVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ID Card Alignment Guide Frame (Standard ID-1 ratio ~1.586) */
+.camera-card-guide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.guide-frame {
+  position: relative;
+  width: 82%;
+  aspect-ratio: 1.586;
+  border: 2px dashed rgba(255, 255, 255, 0.65);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.65rem;
+}
+
+.guide-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: #2dd4bf;
+  border-style: solid;
+}
+
+.guide-corner.top-left {
+  top: -2px;
+  left: -2px;
+  border-width: 4px 0 0 4px;
+  border-top-left-radius: 12px;
+}
+
+.guide-corner.top-right {
+  top: -2px;
+  right: -2px;
+  border-width: 4px 4px 0 0;
+  border-top-right-radius: 12px;
+}
+
+.guide-corner.bottom-left {
+  bottom: -2px;
+  left: -2px;
+  border-width: 0 0 4px 4px;
+  border-bottom-left-radius: 12px;
+}
+
+.guide-corner.bottom-right {
+  bottom: -2px;
+  right: -2px;
+  border-width: 0 4px 4px 0;
+  border-bottom-right-radius: 12px;
+}
+
+.guide-hint {
+  margin: 0;
+  background: rgba(0, 0, 0, 0.72);
+  color: #f4f4f5;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+
+.camera-spinner {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.spinner-ring {
+  width: 36px;
+  height: 36px;
+  border: 3.5px solid #3f3f46;
+  border-top-color: #2dd4bf;
+  border-radius: 50%;
+  animation: spinRing 0.85s infinite linear;
+  margin-bottom: 0.75rem;
+}
+
+@keyframes spinRing {
+  to { transform: rotate(360deg); }
+}
+
+.camera-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.95rem 1.25rem;
+  background: #111827;
+  border-top: 1px solid #27272a;
+  gap: 0.65rem;
+}
+
+.btn-camera-secondary {
+  background: #27272a;
+  color: #e4e4e7;
+  border: 1px solid #3f3f46;
+  border-radius: 999px;
+  padding: 0.48rem 0.95rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+}
+
+.btn-camera-secondary:hover {
+  background: #3f3f46;
+  color: #ffffff;
+}
+
+.btn-camera-snap {
+  background: #ffffff;
+  color: #111827;
+  border: none;
+  border-radius: 999px;
+  padding: 0.55rem 1.4rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  box-shadow: 0 4px 14px rgba(255, 255, 255, 0.25);
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+.btn-camera-snap:hover {
+  background: #f4f4f5;
+  transform: scale(1.02);
+}
+
+.btn-camera-snap:active {
+  transform: scale(0.98);
+}
+
+.snap-circle {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--red-btn);
+  display: inline-block;
+}
+
+@media (max-width: 540px) {
+  .camera-modal {
+    padding: 0.4rem;
+  }
+  .camera-modal-card {
+    border-radius: 16px;
+  }
+  .camera-modal-header {
+    padding: 0.75rem 1rem;
+  }
+  .camera-modal-footer {
+    padding: 0.75rem 0.65rem;
+    gap: 0.35rem;
+  }
+  .btn-camera-snap {
+    padding: 0.55rem 0.95rem;
+    font-size: 0.85rem;
+  }
+  .btn-camera-secondary {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.73rem;
+  }
+  .guide-frame {
+    width: 90%;
   }
 }
