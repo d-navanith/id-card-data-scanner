@@ -408,9 +408,9 @@ function clearExtractedFormFields() {
   sexVerifyBadge.textContent = "";
   nicFormatBadge.textContent = "";
   nicConversionHint.classList.add("hidden");
-  docTypeBadge.textContent = "Scanning...";
+  docTypeBadge.textContent = "Ready to Scan";
   docTypeBadge.className = "status-pill status-neutral";
-  cardSideBadge.textContent = "Scanning...";
+  cardSideBadge.textContent = "Waiting for Image";
   cardSideBadge.className = "verify-tag";
   warningsBox.classList.add("hidden");
   if (rawTextBlock) rawTextBlock.value = "";
@@ -446,10 +446,14 @@ function handleNewImageFile(file, sampleId = null) {
   runFrontScan(true);
 }
 
-dropZone.addEventListener("click", () => fileInput.click());
+dropZone.addEventListener("click", () => {
+  fileInput.value = "";
+  fileInput.click();
+});
 dropZone.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
+    fileInput.value = "";
     fileInput.click();
   }
 });
@@ -457,6 +461,7 @@ dropZone.addEventListener("keydown", (e) => {
 if (browseFileBtn) {
   browseFileBtn.addEventListener("click", (e) => {
     e.stopPropagation();
+    fileInput.value = "";
     fileInput.click();
   });
 }
@@ -471,7 +476,6 @@ if (takePhotoBtn) {
 fileInput.addEventListener("change", () => {
   if (fileInput.files && fileInput.files[0]) {
     handleNewImageFile(fileInput.files[0], null);
-    fileInput.value = ""; // Reset so selecting the same or next file always triggers change
   }
 });
 
@@ -479,7 +483,6 @@ if (cameraInput) {
   cameraInput.addEventListener("change", () => {
     if (cameraInput.files && cameraInput.files[0]) {
       handleNewImageFile(cameraInput.files[0], null);
-      cameraInput.value = ""; // Reset
     }
   });
 }
@@ -675,80 +678,6 @@ if (clearPreviewBtn) {
   });
 }
 
-async function runClientSideOcr(file) {
-  try {
-    const worker = await Tesseract.createWorker("eng");
-    const ret = await worker.recognize(file);
-    await worker.terminate();
-    const text = ret.data.text || "";
-    if (!text.trim()) return null;
-
-    // Search for 12-digit NIC or 9-digit + V/X NIC
-    const nic12Match = text.match(/\b(19\d{2}|20\d{2})\d{8}\b/);
-    const nic9Match = text.match(/\b\d{9}[VXvx]\b/);
-    const serialMatch = text.match(/\b([A-Z]\s*\d{7}|[A-Z0-9]{8,10}\s*-\s*[A-Z])\b/);
-
-    const nicNumber = nic12Match ? nic12Match[0].trim() : (nic9Match ? nic9Match[0].trim() : (serialMatch ? serialMatch[0].trim() : ""));
-
-    let decoded = null;
-    if (nicNumber) {
-      try {
-        const res = await fetch("/api/decode-nic", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nic_number: nicNumber }),
-        });
-        if (res.ok) {
-          decoded = await res.json();
-        }
-      } catch (e) {
-        console.warn("NIC decode fetch failed:", e);
-      }
-    }
-
-    const isBackside = /Address|Place of Birth|Date of Issue|Mathanoruwa|Kandhana|Dikoya|Jayanthipura/i.test(text);
-    const cardSide = isBackside ? "Back" : (nic12Match || nic9Match ? "Front" : "Both");
-    const docType = nic9Match ? "Old NIC" : (isBackside ? "Smart NIC (Backside)" : "Smart NIC");
-
-    // Extract English full name from uppercase lines
-    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
-    let extractedName = "";
-    for (const line of lines) {
-      const clean = line.replace(/[^A-Za-z\s]/g, "").trim();
-      const words = clean.split(/\s+/).filter(w => w.length >= 2);
-      if (words.length >= 2 && words.every(w => /^[A-Z]+$/.test(w))) {
-        if (!/SRI\s*LANKA|NATIONAL|IDENTITY|CARD|DEMOCRATIC|REPUBLIC/i.test(clean)) {
-          extractedName = clean;
-          break;
-        }
-      }
-    }
-
-    return {
-      success: true,
-      document_type: docType,
-      card_side: cardSide,
-      name: extractedName,
-      name_native: "",
-      other_names: "",
-      date_of_birth: decoded?.derived_dob || "",
-      sex: decoded?.derived_sex || "",
-      sex_native: decoded?.derived_sex === "Female" ? "ස්ත්‍රී" : (decoded?.derived_sex === "Male" ? "පුරුෂ" : ""),
-      id_card_no: nicNumber,
-      birth_place: isBackside && /Dikoya/i.test(text) ? "DIKOYA" : "",
-      date_of_issue: "",
-      address: isBackside && /Mathanoruwa/i.test(text) ? "400, MATHANORUWA ROAD, RILAVULLA, KANDHANA" : "",
-      address_native: "",
-      processing_time_ms: 1200,
-      nic_decode: decoded,
-      warnings: ["Zero-API Key Client OCR: ID Card and NIC decoded directly in your browser."]
-    };
-  } catch (err) {
-    console.warn("Client OCR fallback error:", err);
-    return null;
-  }
-}
-
 async function runFrontScan(autoAddRow = true) {
   if (!state.currentFile) return;
 
@@ -781,18 +710,6 @@ async function runFrontScan(autoAddRow = true) {
     }
 
     const result = await res.json();
-    if (
-      (!result.name && !result.id_card_no && !result.date_of_birth) &&
-      typeof Tesseract !== "undefined" &&
-      state.currentFile
-    ) {
-      docTypeBadge.textContent = "Running Local OCR...";
-      const clientResult = await runClientSideOcr(state.currentFile);
-      if (clientResult && (clientResult.id_card_no || clientResult.name)) {
-        populateExtractedData(clientResult, autoAddRow);
-        return;
-      }
-    }
     populateExtractedData(result, autoAddRow);
   } catch (err) {
     warningsBox.textContent = err.message || "Failed to scan ID card image.";
