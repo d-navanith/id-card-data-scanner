@@ -459,6 +459,26 @@ kbd {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-toolbar-danger {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.42rem 0.95rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: background 0.15s ease;
+}
+
+.btn-toolbar-danger:hover {
+  background: #b91c1c;
 }
 
 @media (max-width: 640px) {
@@ -509,7 +529,8 @@ kbd {
     gap: 0.4rem;
   }
   .btn-toolbar-secondary,
-  .btn-rescan {
+  .btn-rescan,
+  .btn-toolbar-danger {
     padding: 0.38rem 0.7rem;
     font-size: 0.78rem;
     min-height: 36px;

@@ -56,6 +56,7 @@ const previewImage = document.getElementById("previewImage");
 const fileNameLabel = document.getElementById("fileNameLabel");
 const rotateBtn = document.getElementById("rotateBtn");
 const rescanBtn = document.getElementById("rescanBtn");
+const clearPreviewBtn = document.getElementById("clearPreviewBtn");
 const scanOverlay = document.getElementById("scanOverlay");
 
 const docTypeBadge = document.getElementById("docTypeBadge");
@@ -392,8 +393,34 @@ copyTextBlockBtn.addEventListener("click", () => {
   copyToClipboard(rawTextBlock.value, "Copied text summary!");
 });
 
+function clearExtractedFormFields() {
+  fieldName.value = "";
+  fieldNameNative.value = "";
+  fieldDob.value = "";
+  fieldBirthPlace.value = "";
+  fieldSex.value = "";
+  fieldIdNo.value = "";
+  if (fieldDateOfIssue) fieldDateOfIssue.value = "";
+  fieldAddress.value = "";
+  fieldAddressNative.value = "";
+  sexNativeHint.textContent = "";
+  dobVerifyBadge.textContent = "";
+  sexVerifyBadge.textContent = "";
+  nicFormatBadge.textContent = "";
+  nicConversionHint.classList.add("hidden");
+  docTypeBadge.textContent = "Scanning...";
+  docTypeBadge.className = "status-pill status-neutral";
+  cardSideBadge.textContent = "Scanning...";
+  cardSideBadge.className = "verify-tag";
+  warningsBox.classList.add("hidden");
+  if (rawTextBlock) rawTextBlock.value = "";
+  if (rawTsvRow) rawTsvRow.value = "";
+}
+
 function handleNewImageFile(file, sampleId = null) {
   if (!file) return;
+  // Clear previous details immediately so old card data never lingers
+  clearExtractedFormFields();
   state.currentFile = file;
   state.currentSampleId = sampleId;
   state.rotation = 0;
@@ -444,6 +471,7 @@ if (takePhotoBtn) {
 fileInput.addEventListener("change", () => {
   if (fileInput.files && fileInput.files[0]) {
     handleNewImageFile(fileInput.files[0], null);
+    fileInput.value = ""; // Reset so selecting the same or next file always triggers change
   }
 });
 
@@ -451,6 +479,7 @@ if (cameraInput) {
   cameraInput.addEventListener("change", () => {
     if (cameraInput.files && cameraInput.files[0]) {
       handleNewImageFile(cameraInput.files[0], null);
+      cameraInput.value = ""; // Reset
     }
   });
 }
@@ -622,6 +651,29 @@ rescanBtn.addEventListener("click", () => {
   if (!state.currentFile) return;
   runFrontScan(false);
 });
+
+if (clearPreviewBtn) {
+  clearPreviewBtn.addEventListener("click", () => {
+    state.currentFile = null;
+    state.currentSampleId = null;
+    state.rotation = 0;
+    previewImage.src = "";
+    previewImage.classList.add("hidden");
+    if (previewPlaceholder) {
+      previewPlaceholder.textContent = "NIC Image Here";
+      previewPlaceholder.classList.remove("hidden");
+    }
+    fileNameLabel.textContent = "NIC image";
+    clearExtractedFormFields();
+    docTypeBadge.textContent = "Ready to Scan";
+    docTypeBadge.className = "status-pill status-neutral";
+    cardSideBadge.textContent = "Waiting for Image";
+    cardSideBadge.className = "verify-tag";
+    fileInput.value = "";
+    if (cameraInput) cameraInput.value = "";
+    showToast("Cleared current ID card.");
+  });
+}
 
 async function runFrontScan(autoAddRow = true) {
   if (!state.currentFile) return;

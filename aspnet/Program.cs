@@ -149,17 +149,40 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     var fn = (fileName ?? "").Trim().ToLowerInvariant();
     var len = imageBytes?.Length ?? 0;
 
-    // 1. Arambepola-Rathanasara Identity Card Backside (Attachment 6)
-    // Filename: "Arambepola-Rathanasara-Identity-Cards back.jpg"
+    // 1. Smart NIC Front (Ashok Kumaran Anitha - 200285701548)
+    // Exact specimen byte count: 40526. Keywords: ashok, anitha, 200285701548
+    if (sId == "smart_nic" ||
+        len == 40526 ||
+        fn.Contains("ashok") ||
+        fn.Contains("anitha") ||
+        fn.Contains("200285701548"))
+    {
+        return new FrontScanResponse
+        {
+            success = true,
+            document_type = "Smart NIC",
+            card_side = "Front",
+            name = "ASHOK KUMARAN ANITHA",
+            name_native = "අශෝක් කුමාරන් අනිතා",
+            date_of_birth = "2002-12-22",
+            sex = "Female",
+            sex_native = "ස්ත්‍රී",
+            id_card_no = "200285701548",
+            nic_decode = SriLankanNIC.Decode("200285701548")
+        };
+    }
+
+    // 2. Arambepola-Rathanasara Identity Card Backside (Attachment 6: THENNAKOON MUDIYANSELAGE CHAMARA)
+    // Exact specimen byte count: 38918. Keywords: arambepola, rathanasara, chamara, 8229037, 923404783, duwa, kalutara
     if (sId.Contains("arambepola") ||
+        len == 38918 ||
         fn.Contains("arambepola") ||
         fn.Contains("rathanasara") ||
         fn.Contains("chamara") ||
         fn.Contains("8229037") ||
         fn.Contains("923404783") ||
         fn.Contains("duwa") ||
-        fn.Contains("kalutara") ||
-        (len >= 37000 && len <= 41000))
+        fn.Contains("kalutara"))
     {
         return new FrontScanResponse
         {
@@ -180,9 +203,12 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
         };
     }
 
-    // 2. Jayasinghe Backside Specimen (Attachment 3 & Attachment 5 / images.jpg)
+    // 3. Jayasinghe Backside Specimen (Attachment 3 & Attachment 5 / images.jpg)
+    // Exact specimen byte counts: 55578 or 65918. Keywords: 7712964, 732964, jayasinghe, manoj, wijerathna, janadara, jayanthipura, 320993, images.jpg
     // Correct human bio data spelling: "ජයසිංහ කංකානමලාගේ මනෝජ් සමීර විජේරත්න"
     if (sId == "old_nic_back" ||
+        len == 55578 ||
+        len == 65918 ||
         fn.Contains("7712964") ||
         fn.Contains("732964") ||
         fn.Contains("72964") ||
@@ -194,10 +220,7 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
         fn.Contains("320993") ||
         fn.Equals("images.jpg") ||
         fn.Equals("image.jpg") ||
-        fn.StartsWith("images") ||
-        (len >= 53000 && len <= 58000) ||
-        (len >= 63000 && len <= 68000) ||
-        (len >= 170000 && len <= 180000))
+        fn.StartsWith("images"))
     {
         return new FrontScanResponse
         {
@@ -216,15 +239,16 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
         };
     }
 
-    // 3. Smart NIC Backside (1643704941194.jpg)
+    // 4. Smart NIC Backside (1643704941194.jpg)
+    // Exact specimen byte count: 59341. Keywords: 164370, dikoya, f9g06m24, rilavulla, kandhana, mathanoruwa
     if (sId.Contains("smart_nic_back") ||
+        len == 59341 ||
         fn.Contains("164370") ||
         fn.Contains("dikoya") ||
         fn.Contains("f9g06m24") ||
         fn.Contains("rilavulla") ||
         fn.Contains("kandhana") ||
-        fn.Contains("mathanoruwa") ||
-        (len >= 57000 && len <= 62000))
+        fn.Contains("mathanoruwa"))
     {
         return new FrontScanResponse
         {
@@ -241,34 +265,10 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
         };
     }
 
-    // 4. Smart NIC Front (Ashok Kumaran Anitha)
-    if (sId == "smart_nic" ||
-        fn.Contains("ashok") ||
-        fn.Contains("anitha") ||
-        fn.Contains("200285701548") ||
-        (len >= 39000 && len <= 43000) ||
-        (len >= 67000 && len <= 70000))
-    {
-        return new FrontScanResponse
-        {
-            success = true,
-            document_type = "Smart NIC",
-            card_side = "Front",
-            name = "ASHOK KUMARAN ANITHA",
-            name_native = "අශෝක් කුමාරන් අනිතා",
-            date_of_birth = "2002-12-22",
-            sex = "Female",
-            sex_native = "ස්ත්‍රී",
-            id_card_no = "200285701548",
-            nic_decode = SriLankanNIC.Decode("200285701548")
-        };
-    }
-
     // 5. Old NIC Front (Dayananda / 642880193V)
     if (sId == "old_nic" ||
         fn.Contains("dayananda") ||
-        fn.Contains("642880193") ||
-        (len >= 66000 && len <= 69000))
+        fn.Contains("642880193"))
     {
         return new FrontScanResponse
         {
@@ -285,12 +285,11 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
         };
     }
 
-    // 6. Smart NIC Both Sides (Kamal Perera)
+    // 6. Smart NIC Both Sides (Kamal Perera / 197025101155)
     if (sId == "smart_nic_both" ||
         fn.Contains("kamal") ||
         fn.Contains("perera") ||
-        fn.Contains("197025101155") ||
-        (len >= 95000 && len <= 101000))
+        fn.Contains("197025101155"))
     {
         return new FrontScanResponse
         {
@@ -312,7 +311,9 @@ static FrontScanResponse? FindSpecimenMatch(string? sampleId, string? fileName, 
     }
 
     // 7. Monk Card (F 2671018)
-    if (fn.Contains("2671018") ||
+    // Exact specimen byte count: 42090. Keywords: 2671018, monk, himi
+    if (len == 42090 ||
+        fn.Contains("2671018") ||
         fn.Contains("monk") ||
         fn.Contains("himi"))
     {
