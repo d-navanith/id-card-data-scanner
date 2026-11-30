@@ -6,7 +6,7 @@
   <title>ID Card Scanner — Sri Lanka NIC OCR</title>
   <link rel="icon" type="image/png" href="/static/favicon.png" />
   <link rel="apple-touch-icon" href="/static/logo.png" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261130_v2" />
 </head>
 <body>
   <!-- TOP HEADER BAR (Matches Mockup) -->
@@ -43,6 +43,23 @@
     <section class="flow-section" aria-labelledby="upload-heading">
       <h2 id="upload-heading" class="section-title">1. &nbsp;Upload ID Card ( Front, Back, or Both Sides )</h2>
 
+      <!-- Hidden File & Camera Inputs (Outside dropZone, styled visually-hidden so label and JS trigger natively) -->
+      <input
+        type="file"
+        id="fileInput"
+        accept="image/*,application/pdf,.pdf"
+        class="visually-hidden-input"
+        aria-hidden="true"
+      />
+      <input
+        type="file"
+        id="cameraInput"
+        accept="image/*"
+        capture="environment"
+        class="visually-hidden-input"
+        aria-hidden="true"
+      />
+
       <!-- Drag & Drop Zone (Centered Card Matching Mockup) -->
       <div
         id="dropZone"
@@ -51,19 +68,6 @@
         role="button"
         aria-label="Upload ID card image or PDF by clicking, dragging and dropping, or pasting from clipboard"
       >
-        <input
-          type="file"
-          id="fileInput"
-          accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
-          hidden
-        />
-        <input
-          type="file"
-          id="cameraInput"
-          accept="image/*"
-          capture="environment"
-          hidden
-        />
         <div class="drop-zone-content">
           <!-- ID Card Vector Icon matching Mockup -->
           <div class="id-card-svg-icon" aria-hidden="true">
@@ -80,9 +84,9 @@
           
           <!-- Dedicated action buttons for Browse File and Take Photo -->
           <div class="drop-action-buttons">
-            <button type="button" id="browseFileBtn" class="btn-drop-action" title="Browse and select an image or PDF file">
+            <label for="fileInput" id="browseFileBtn" class="btn-drop-action" role="button" tabindex="0" title="Browse and select an image or PDF file">
               <span class="btn-action-icon">📁</span> Browse File / PDF
-            </button>
+            </label>
             <button type="button" id="takePhotoBtn" class="btn-drop-action btn-drop-camera" title="Open camera to capture ID card photo">
               <span class="btn-action-icon">📸</span> Take Photo
             </button>
@@ -103,7 +107,7 @@
 
       <!-- PREVIEW SECTION -->
       <h3 class="preview-heading">Preview</h3>
-      <div id="previewContainer" class="preview-card">
+      <div id="previewContainer" class="preview-card hidden">
         <div class="preview-toolbar">
           <span id="fileNameLabel" class="file-name-label">NIC image</span>
           <div class="preview-actions">
@@ -419,6 +423,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20261130_v2"></script>
 </body>
 </html>

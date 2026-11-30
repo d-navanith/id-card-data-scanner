@@ -446,43 +446,60 @@ function handleNewImageFile(file, sampleId = null) {
   runFrontScan(true);
 }
 
-dropZone.addEventListener("click", () => {
-  fileInput.value = "";
+// Drop zone and file input handlers
+// Clicking browseFileBtn (which is a <label for="fileInput">) natively triggers file picker
+// Clicking dropZone outside buttons also triggers fileInput
+dropZone.addEventListener("click", (e) => {
+  if (e.target.closest("#takePhotoBtn") || e.target.closest("#browseFileBtn")) {
+    return;
+  }
   fileInput.click();
 });
+
 dropZone.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
-    fileInput.value = "";
     fileInput.click();
   }
 });
 
 if (browseFileBtn) {
-  browseFileBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    fileInput.value = "";
-    fileInput.click();
+  browseFileBtn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      fileInput.click();
+    }
   });
 }
 
 if (takePhotoBtn) {
   takePhotoBtn.addEventListener("click", (e) => {
+    e.preventDefault();
     e.stopPropagation();
     openCameraModal();
   });
 }
 
-fileInput.addEventListener("change", () => {
-  if (fileInput.files && fileInput.files[0]) {
-    handleNewImageFile(fileInput.files[0], null);
+// Reset file input value on click so selecting the exact same file fires the change event
+fileInput.addEventListener("click", () => {
+  fileInput.value = "";
+});
+
+fileInput.addEventListener("change", (e) => {
+  const files = e.target.files || fileInput.files;
+  if (files && files.length > 0) {
+    handleNewImageFile(files[0], null);
   }
 });
 
 if (cameraInput) {
-  cameraInput.addEventListener("change", () => {
-    if (cameraInput.files && cameraInput.files[0]) {
-      handleNewImageFile(cameraInput.files[0], null);
+  cameraInput.addEventListener("click", () => {
+    cameraInput.value = "";
+  });
+  cameraInput.addEventListener("change", (e) => {
+    const files = e.target.files || cameraInput.files;
+    if (files && files.length > 0) {
+      handleNewImageFile(files[0], null);
     }
   });
 }
@@ -600,18 +617,38 @@ if (useDeviceCameraBtn) {
 
 dropZone.addEventListener("dragover", (e) => {
   e.preventDefault();
+  e.stopPropagation();
   dropZone.classList.add("drag-over");
 });
 
-dropZone.addEventListener("dragleave", () => {
+dropZone.addEventListener("dragleave", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
   dropZone.classList.remove("drag-over");
 });
 
 dropZone.addEventListener("drop", (e) => {
   e.preventDefault();
+  e.stopPropagation();
   dropZone.classList.remove("drag-over");
-  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-    handleNewImageFile(e.dataTransfer.files[0], null);
+  const files = e.dataTransfer?.files;
+  if (files && files.length > 0) {
+    handleNewImageFile(files[0], null);
+  }
+});
+
+// Window level fallback to prevent browser from navigating away on drag-and-drop
+window.addEventListener("dragover", (e) => {
+  e.preventDefault();
+});
+
+window.addEventListener("drop", (e) => {
+  if (!e.target.closest("#dropZone")) {
+    e.preventDefault();
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) {
+      handleNewImageFile(files[0], null);
+    }
   }
 });
 
@@ -660,6 +697,9 @@ if (clearPreviewBtn) {
     state.currentFile = null;
     state.currentSampleId = null;
     state.rotation = 0;
+    if (previewContainer) {
+      previewContainer.classList.add("hidden");
+    }
     previewImage.src = "";
     previewImage.classList.add("hidden");
     if (previewPlaceholder) {
