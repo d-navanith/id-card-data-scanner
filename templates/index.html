@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ID Card Scanner — Sri Lanka NIC OCR</title>
   <link rel="icon" type="image/png" href="/static/favicon.png" />
   <link rel="apple-touch-icon" href="/static/logo.png" />
@@ -69,8 +69,8 @@
               <line x1="30" y1="28" x2="41" y2="28" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
             </svg>
           </div>
-          <p class="drop-title">Drag &amp; drop ID card image here, or <span class="link-highlight">browse file</span></p>
-          <p class="drop-hint">PNG, JPG, PDF (Single Side or Front &amp; Back Combined) &bull; Or press <kbd>Ctrl+V</kbd></p>
+          <p class="drop-title">Drag &amp; drop ID card image here, or <span class="link-highlight">browse file / take photo</span></p>
+          <p class="drop-hint"><span class="hint-desktop">PNG, JPG, PDF (Single Side or Both) &bull; Or press <kbd>Ctrl+V</kbd></span><span class="hint-mobile">Tap to take photo or choose from gallery / PDF</span></p>
         </div>
       </div>
 
@@ -291,27 +291,42 @@
       <h2 id="sheet-table-caption" class="section-title">3. &nbsp;Scanned ID Cards Sheet List (<span id="rowCountLabel">0</span>)</h2>
 
       <div class="sheet-toolbar">
-        <button type="button" id="addBlankRowBtn" class="btn-teal btn-sm">
-          + Add Empty Row
-        </button>
-        <button type="button" id="mergeLastFrontBackBtn" class="btn-neutral btn-sm" title="Merge a scanned Front row and Backside row into one combined record">
-          &#128279; Merge Last Front + Back Row
-        </button>
-        <button type="button" id="copyAllRowsBtn" class="btn-primary-blue btn-sm">
-          &#128203; Copy All Rows for Sheet
-        </button>
-        <button type="button" id="copyAllWithHeadersBtn" class="btn-neutral btn-sm">
-          Copy All with Headers
-        </button>
-        <button type="button" id="downloadCsvBtn" class="btn-neutral btn-sm">
-          &#11015; Download CSV
-        </button>
-        <button type="button" id="clearTableBtn" class="btn-red-pill btn-sm">
-          Clear List
-        </button>
+        <div class="sheet-toolbar-actions">
+          <button type="button" id="addBlankRowBtn" class="btn-teal btn-sm">
+            + Add Empty Row
+          </button>
+          <button type="button" id="mergeLastFrontBackBtn" class="btn-neutral btn-sm" title="Merge a scanned Front row and Backside row into one combined record">
+            &#128279; Merge Front + Back
+          </button>
+          <button type="button" id="copyAllRowsBtn" class="btn-primary-blue btn-sm">
+            &#128203; Copy All Rows for Sheet
+          </button>
+          <button type="button" id="copyAllWithHeadersBtn" class="btn-neutral btn-sm">
+            Copy All with Headers
+          </button>
+          <button type="button" id="downloadCsvBtn" class="btn-neutral btn-sm">
+            &#11015; Download CSV
+          </button>
+          <button type="button" id="clearTableBtn" class="btn-red-pill btn-sm">
+            Clear List
+          </button>
+        </div>
+
+        <div class="table-view-toggle" role="group" aria-label="Display View Mode">
+          <button type="button" id="btnTableView" class="btn-view-mode active" title="Spreadsheet Table View (Swipeable)">
+            &#128196; Table View
+          </button>
+          <button type="button" id="btnCardView" class="btn-view-mode" title="Stacked Mobile Cards View">
+            &#128225; Card View
+          </button>
+        </div>
       </div>
 
-      <div tabindex="0" role="region" aria-labelledby="sheet-table-caption" class="table-wrapper">
+      <div class="table-scroll-hint" id="tableScrollHint">
+        <span>&#8644; Swipe sideways to view all 10 columns &bull; Tap cells to edit directly</span>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="sheet-table-caption" class="table-wrapper" id="tableWrapper">
         <table id="sheetTable">
           <thead>
             <tr>

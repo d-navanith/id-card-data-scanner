@@ -85,6 +85,10 @@ const copyAllRowsBtn = document.getElementById("copyAllRowsBtn");
 const copyAllWithHeadersBtn = document.getElementById("copyAllWithHeadersBtn");
 const downloadCsvBtn = document.getElementById("downloadCsvBtn");
 const clearTableBtn = document.getElementById("clearTableBtn");
+const btnTableView = document.getElementById("btnTableView");
+const btnCardView = document.getElementById("btnCardView");
+const tableWrapper = document.getElementById("tableWrapper");
+const tableScrollHint = document.getElementById("tableScrollHint");
 const toastEl = document.getElementById("toast");
 
 let toastTimer = null;
@@ -132,7 +136,30 @@ async function initApp() {
   }
   updateApiKeyBadge();
   applySideFilterUI();
+  const savedViewMode = localStorage.getItem("sl_id_scanner_view_mode") || "table";
+  setViewMode(savedViewMode);
   renderSheetTable();
+}
+
+function setViewMode(mode) {
+  if (mode === "card") {
+    tableWrapper?.classList.add("card-view");
+    btnCardView?.classList.add("active");
+    btnTableView?.classList.remove("active");
+    if (tableScrollHint) tableScrollHint.style.display = "none";
+    localStorage.setItem("sl_id_scanner_view_mode", "card");
+  } else {
+    tableWrapper?.classList.remove("card-view");
+    btnTableView?.classList.add("active");
+    btnCardView?.classList.remove("active");
+    if (tableScrollHint) tableScrollHint.style.display = "";
+    localStorage.setItem("sl_id_scanner_view_mode", "table");
+  }
+}
+
+if (btnTableView && btnCardView) {
+  btnTableView.addEventListener("click", () => setViewMode("table"));
+  btnCardView.addEventListener("click", () => setViewMode("card"));
 }
 
 function updateApiKeyBadge() {
@@ -744,7 +771,7 @@ function renderSheetTable() {
         r.side === "Both" ? "Front & Back" : r.side === "Back" ? "Backside" : r.side || "Front";
 
       htmlRows.push(`
-        <tr>
+        <tr class="data-row">
           <th scope="row">${numStr}</th>
           <td><span class="verify-tag verified">${escapeHtml(sideBadgeText)}</span></td>
           <td contenteditable="true" onblur="updateTableCell(${idx}, 'name', this.innerText)">${escapeHtml(displayName)}</td>
@@ -762,7 +789,7 @@ function renderSheetTable() {
       `);
     } else {
       htmlRows.push(`
-        <tr>
+        <tr class="empty-row">
           <th scope="row">${numStr}</th>
           <td></td>
           <td></td>
@@ -776,6 +803,16 @@ function renderSheetTable() {
         </tr>
       `);
     }
+  }
+
+  if (state.rows.length === 0) {
+    htmlRows.unshift(`
+      <tr class="empty-card-placeholder">
+        <td colspan="10" class="empty-card-message">
+          No ID cards added to sheet list yet. Upload an ID card or tap <strong>+ Add Empty Row</strong>.
+        </td>
+      </tr>
+    `);
   }
 
   sheetTableBody.innerHTML = htmlRows.join("");

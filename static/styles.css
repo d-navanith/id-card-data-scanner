@@ -23,18 +23,49 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  width: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
   font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.45;
 }
 
+button,
+summary,
+.btn-chip,
+.btn-inline-copy,
+.btn-inline-action,
+.btn-view-mode,
+.btn-side-filter,
+.drop-zone {
+  touch-action: manipulation;
+}
+
 .container {
   max-width: 1420px;
   margin: 0 auto;
   padding: 0 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 0.85rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .container {
+    padding: 0 0.55rem;
+  }
 }
 
 /* TOP HEADER BAR */
@@ -82,6 +113,48 @@ body {
   gap: 0.75rem;
 }
 
+@media (max-width: 640px) {
+  .topbar {
+    padding: 0.65rem 0;
+  }
+  .topbar-inner {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .brand {
+    gap: 0.55rem;
+  }
+  .brand-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+  .brand h1 {
+    font-size: 1.15rem;
+  }
+  .header-controls {
+    gap: 0.4rem;
+  }
+  .status-pill {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.55rem;
+  }
+  .btn-settings {
+    font-size: 0.74rem;
+    padding: 0.3rem 0.55rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar-inner {
+    justify-content: center;
+  }
+  .header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
 .api-dropdown {
   position: relative;
 }
@@ -122,7 +195,7 @@ body {
   border: 1px solid #d4d4d8;
   border-radius: 12px;
   padding: 0.85rem;
-  width: 290px;
+  width: min(290px, calc(100vw - 1.5rem));
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
   z-index: 100;
 }
@@ -205,6 +278,14 @@ body {
   color: #71717a;
 }
 
+.hint-mobile {
+  display: none;
+}
+
+.hint-desktop {
+  display: inline;
+}
+
 kbd {
   background: #d4d4d8;
   padding: 0.1rem 0.35rem;
@@ -236,7 +317,7 @@ kbd {
   color: #18181b;
   font-size: 0.76rem;
   font-weight: 600;
-  padding: 0.28rem 0.7rem;
+  padding: 0.32rem 0.75rem;
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -315,6 +396,72 @@ kbd {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .hint-desktop {
+    display: none;
+  }
+  .hint-mobile {
+    display: inline;
+  }
+  .drop-zone {
+    padding: 1.2rem 0.85rem;
+    border-radius: 16px;
+  }
+  .id-card-svg-icon svg {
+    width: 44px;
+    height: 33px;
+  }
+  .drop-title {
+    font-size: 0.86rem;
+  }
+  .sample-bar {
+    gap: 0.35rem;
+  }
+  .sample-label {
+    width: 100%;
+    text-align: center;
+    margin-bottom: 0.2rem;
+  }
+  .btn-chip {
+    padding: 0.42rem 0.8rem;
+    font-size: 0.76rem;
+    min-height: 36px;
+  }
+  .preview-card {
+    border-radius: 16px;
+  }
+  .preview-toolbar {
+    padding: 0.65rem 0.85rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .file-name-label {
+    max-width: 150px;
+    font-size: 0.85rem;
+  }
+  .preview-actions {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+  .btn-toolbar-secondary,
+  .btn-rescan {
+    padding: 0.38rem 0.7rem;
+    font-size: 0.78rem;
+    min-height: 36px;
+  }
+  .preview-body {
+    min-height: 180px;
+    padding: 0.75rem;
+  }
+  .preview-placeholder {
+    min-height: 160px;
+    font-size: 0.85rem;
+  }
+  .preview-body img {
+    max-height: 240px;
+  }
 }
 
 .btn-rescan:hover {
@@ -441,12 +588,41 @@ kbd {
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .btn-side-filter.active {
   background: var(--brand-teal);
   border-color: var(--brand-teal);
   color: #ffffff;
+}
+
+@media (max-width: 680px) {
+  .detected-side-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    padding: 0.75rem 0.85rem;
+  }
+  .detected-side-info {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .side-filter-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem;
+    width: 100%;
+  }
+  .btn-side-filter {
+    text-align: center;
+    padding: 0.45rem 0.35rem;
+    font-size: 0.73rem;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 .field-filtered-out {
@@ -465,6 +641,7 @@ kbd {
 @media (max-width: 820px) {
   .extracted-columns {
     grid-template-columns: 1fr;
+    gap: 1rem;
   }
 }
 
@@ -479,6 +656,22 @@ kbd {
   border: 1.5px solid var(--card-border);
   border-radius: 18px;
   padding: 1.35rem 1.4rem;
+}
+
+@media (max-width: 600px) {
+  .data-group-card {
+    padding: 1rem 0.85rem;
+    border-radius: 15px;
+  }
+  .field-num-title {
+    font-size: 0.98rem;
+  }
+  .btn-inline-copy,
+  .btn-inline-action {
+    min-height: 34px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.74rem;
+  }
 }
 
 .numbered-field-block + .numbered-field-block {
@@ -536,6 +729,12 @@ kbd {
   font-weight: 600;
   color: #111827;
   outline: none;
+}
+
+@media (max-width: 768px) {
+  .pill-input-row input {
+    font-size: 16px; /* Prevents unwanted auto-zoom on iOS Safari */
+  }
 }
 
 .calendar-icon {
@@ -638,6 +837,27 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 0.65rem;
+}
+
+@media (max-width: 768px) {
+  .quick-actions-card {
+    padding: 0.85rem;
+    border-radius: 14px;
+  }
+  .action-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+  }
+  .action-bar button {
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.88rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
 }
 
 .btn-primary-blue {
@@ -748,18 +968,102 @@ kbd {
 
 .sheet-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.65rem;
   margin-bottom: 0.75rem;
+}
+
+.sheet-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.table-view-toggle {
+  display: inline-flex;
+  background: #e4e4e7;
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  align-self: flex-start;
+}
+
+.btn-view-mode {
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #3f3f46;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+}
+
+.btn-view-mode.active {
+  background: var(--brand-teal);
+  color: #ffffff;
+}
+
+.table-scroll-hint {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: #52525b;
+  background: #f4f4f5;
+  border: 1px dashed #d4d4d8;
+  border-radius: 8px;
+  padding: 0.38rem 0.75rem;
+  margin-bottom: 0.5rem;
+  text-align: center;
+}
+
+@media (min-width: 1025px) {
+  .table-scroll-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .sheet-toolbar {
+    gap: 0.55rem;
+  }
+  .sheet-toolbar-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    gap: 0.45rem;
+  }
+  .sheet-toolbar-actions button {
+    width: 100%;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    padding: 0.45rem 0.5rem;
+    text-align: center;
+  }
+  .table-view-toggle {
+    width: 100%;
+    display: flex;
+  }
+  .btn-view-mode {
+    flex: 1;
+    justify-content: center;
+    padding: 0.45rem;
+    font-size: 0.78rem;
+  }
 }
 
 .table-wrapper {
   overflow-x: auto;
   overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
   max-inline-size: 100%;
-  container-type: inline-size;
   border: 1.5px solid var(--table-border);
   border-radius: 18px;
   background: var(--table-row-bg);
@@ -768,6 +1072,7 @@ kbd {
 
 table {
   width: 100%;
+  min-width: 960px;
   border-collapse: collapse;
   font-size: 0.92rem;
   table-layout: auto;
@@ -816,14 +1121,25 @@ thead th {
   text-align: center;
 }
 
+/* Sticky first column (No.) on horizontal swipe */
+thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: var(--table-header-bg);
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.06);
+}
+
 tbody th {
   position: sticky;
-  inset-inline-start: 0;
+  left: 0;
+  z-index: 2;
   background: var(--table-row-bg);
   font-weight: 600;
   color: #111827;
   width: 58px;
   text-align: center;
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.06);
 }
 
 tbody td {
@@ -842,12 +1158,13 @@ tbody td {
   color: #ffffff;
   border: none;
   border-radius: 999px;
-  padding: 0.25rem 0.75rem;
+  padding: 0.28rem 0.75rem;
   font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
   cursor: pointer;
   margin-right: 0.3rem;
+  min-height: 28px;
 }
 
 .btn-table-copy:hover {
@@ -859,68 +1176,147 @@ tbody td {
   color: #ffffff;
   border: none;
   border-radius: 999px;
-  padding: 0.25rem 0.7rem;
+  padding: 0.28rem 0.7rem;
   font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
   cursor: pointer;
+  min-height: 28px;
 }
 
 .btn-table-remove:hover {
   background: var(--red-btn-hover);
 }
 
-@container (width < 600px) {
-  table,
-  thead,
-  tbody,
-  tr,
-  th,
-  td {
-    display: block;
-  }
+/* HIDE CARD PLACEHOLDER IN SPREADSHEET TABLE MODE */
+.table-wrapper:not(.card-view) tr.empty-card-placeholder {
+  display: none !important;
+}
 
-  thead {
-    display: none;
-  }
+/* =========================================================
+   MOBILE CARD VIEW MODE (.card-view)
+   Transforms table into touch-friendly cards on smartphones/tablets
+========================================================= */
+.table-wrapper.card-view {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
 
-  tr {
-    margin-block-end: 1rem;
-    border: 1px solid var(--table-border);
-    border-radius: 10px;
-    overflow: hidden;
-  }
+.table-wrapper.card-view table {
+  min-width: 0 !important;
+  width: 100% !important;
+  display: block;
+}
 
-  tbody th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 2;
-    background: var(--table-header-bg);
-    width: 100%;
-    text-align: left;
-  }
+.table-wrapper.card-view thead {
+  display: none;
+}
 
-  table {
-    --label-2: "Side / Type";
-    --label-3: "Name (නම)";
-    --label-4: "Date of Birth (උපත)";
-    --label-5: "Birth Place (උපන් ස්ථානය)";
-    --label-6: "Sex (ස්ත්‍රී/පුරුෂ)";
-    --label-7: "ID Card No";
-    --label-8: "Date of Issue";
-    --label-9: "Address (පදිංචිය)";
-    --label-10: "Actions";
-  }
+.table-wrapper.card-view tbody {
+  display: block;
+}
 
-  td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 700; }
-  td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 700; }
-  td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 700; }
-  td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 700; }
-  td:nth-child(6)::before { content: var(--label-6) ": "; font-weight: 700; }
-  td:nth-child(7)::before { content: var(--label-7) ": "; font-weight: 700; }
-  td:nth-child(8)::before { content: var(--label-8) ": "; font-weight: 700; }
-  td:nth-child(9)::before { content: var(--label-9) ": "; font-weight: 700; }
-  td:nth-child(10)::before { content: var(--label-10) ": "; font-weight: 700; }
+.table-wrapper.card-view tr.empty-row {
+  display: none !important;
+}
+
+.table-wrapper.card-view tr.empty-card-placeholder {
+  display: block;
+  background: #f4f4f5;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 14px;
+  padding: 1.75rem 1rem;
+  text-align: center;
+}
+
+.table-wrapper.card-view .empty-card-message {
+  display: block;
+  border: none;
+  padding: 0;
+  color: #64748b;
+  font-size: 0.92rem;
+  background: transparent;
+}
+
+.table-wrapper.card-view tr.data-row {
+  display: block;
+  background: #ffffff;
+  border: 1.5px solid var(--card-border);
+  border-radius: 16px;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.table-wrapper.card-view tr.data-row th[scope="row"] {
+  display: block;
+  position: static;
+  width: auto;
+  text-align: left;
+  background: #f1f5f9;
+  border-radius: 8px;
+  padding: 0.4rem 0.75rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.95rem;
+  color: #0f172a;
+  font-weight: 700;
+  border: none;
+  box-shadow: none;
+}
+
+.table-wrapper.card-view tr.data-row td {
+  display: flex;
+  flex-direction: column;
+  padding: 0.45rem 0;
+  border: none;
+  border-bottom: 1px dashed #e2e8f0;
+  background: transparent;
+  font-size: 0.9rem;
+}
+
+.table-wrapper.card-view tr.data-row td::before {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 0.15rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.table-wrapper.card-view tr.data-row td:nth-child(2)::before { content: "Side / Type"; }
+.table-wrapper.card-view tr.data-row td:nth-child(3)::before { content: "Name / නම"; }
+.table-wrapper.card-view tr.data-row td:nth-child(4)::before { content: "Date of Birth / උපත"; }
+.table-wrapper.card-view tr.data-row td:nth-child(5)::before { content: "Birth Place / උපන් ස්ථානය"; }
+.table-wrapper.card-view tr.data-row td:nth-child(6)::before { content: "Sex / ස්ත්‍රී • පුරුෂ"; }
+.table-wrapper.card-view tr.data-row td:nth-child(7)::before { content: "ID Card No"; }
+.table-wrapper.card-view tr.data-row td:nth-child(8)::before { content: "Date of Issue / නිකුත් කළ දිනය"; }
+.table-wrapper.card-view tr.data-row td:nth-child(9)::before { content: "Address / පදිංචිය"; }
+
+.table-wrapper.card-view tr.data-row td.td-actions {
+  border-bottom: none;
+  padding-top: 0.85rem;
+  display: flex;
+  flex-direction: row;
+  gap: 0.6rem;
+}
+
+.table-wrapper.card-view tr.data-row td.td-actions::before {
+  display: none;
+}
+
+.table-wrapper.card-view tr.data-row td.td-actions button {
+  flex: 1;
+  min-height: 42px;
+  font-size: 0.82rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 8px;
+  margin-right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .hidden {
@@ -939,4 +1335,15 @@ tbody td {
   font-weight: 600;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
   z-index: 999;
+}
+
+@media (max-width: 600px) {
+  .toast {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    text-align: center;
+    border-radius: 10px;
+    font-size: 0.84rem;
+  }
 }
