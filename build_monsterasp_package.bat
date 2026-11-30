@@ -28,10 +28,10 @@ echo [SUCCESS] Package created: monsterasp_package.zip
 echo.
 echo HOW TO DEPLOY TO MONSTERASP.NET:
 echo 1. Open MonsterASP.NET Control Panel: https://panel.monsterasp.net/
-echo 2. Go to Websites -> Click your website -> Files / File Manager
+echo 2. Go to Websites, click your website, then open File Manager
 echo 3. Navigate inside the 'wwwroot' folder
 echo 4. Upload 'monsterasp_package.zip' directly
-echo 5. Click the ZIP file -> Select 'Extract'
-echo 6. Delete the zip file -> Open your site in your browser!
+echo 5. Click the ZIP file, select 'Extract'
+echo 6. Delete the zip file, then open your site in your browser!
 echo ===================================================================
 endlocal
