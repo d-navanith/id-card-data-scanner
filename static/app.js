@@ -26,7 +26,12 @@ const state = {
   sideFilterMode: "auto", // "auto" | "Front" | "Back" | "Both"
   rows: [],
   hasEnvKey: false,
+  activeScanId: 0,
+  abortController: null,
 };
+
+let selfHostedOcrScriptPromise = null;
+let selfHostedOcrWorkerPromise = null;
 
 // DOM Elements
 const apiKeyInput = document.getElementById("apiKeyInput");
@@ -706,6 +711,12 @@ rescanBtn.addEventListener("click", () => {
 
 if (clearPreviewBtn) {
   clearPreviewBtn.addEventListener("click", () => {
+    state.activeScanId += 1;
+    if (state.abortController) {
+      state.abortController.abort();
+      state.abortController = null;
+    }
+    if (scanOverlay) scanOverlay.classList.add("hidden");
     state.currentFile = null;
     state.currentSampleId = null;
     state.rotation = 0;
@@ -733,8 +744,126 @@ if (clearPreviewBtn) {
   });
 }
 
+function loadSelfHostedTesseractScript() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (selfHostedOcrScriptPromise) return selfHostedOcrScriptPromise;
+  selfHostedOcrScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/static/ocr/tesseract.min.js";
+    script.async = true;
+    script.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error("OCR engine failed to initialize.")));
+    script.onerror = () => reject(new Error("Could not load local OCR engine (/static/ocr/tesseract.min.js)."));
+    document.head.appendChild(script);
+  });
+  return selfHostedOcrScriptPromise;
+}
+
+async function getSelfHostedOcrWorker() {
+  if (selfHostedOcrWorkerPromise) return selfHostedOcrWorkerPromise;
+  selfHostedOcrWorkerPromise = (async () => {
+    const Tesseract = await loadSelfHostedTesseractScript();
+    const worker = await Tesseract.createWorker("eng", 1, {
+      workerPath: "/static/ocr/worker.min.js",
+      corePath: "/static/ocr",
+      langPath: "/static/ocr",
+      workerBlobURL: false,
+    });
+    return worker;
+  })().catch((err) => {
+    selfHostedOcrWorkerPromise = null;
+    throw err;
+  });
+  return selfHostedOcrWorkerPromise;
+}
+
+async function prepareImageBlobForOcr(file, rotationDegrees) {
+  const rot = ((rotationDegrees % 360) + 360) % 360;
+  if (rot === 0 && !file.type?.includes("pdf")) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const swap = rot === 90 || rot === 270;
+        canvas.width = swap ? img.naturalHeight : img.naturalWidth;
+        canvas.height = swap ? img.naturalWidth : img.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate((rot * Math.PI) / 180);
+        ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", 0.92);
+      } catch {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
+async function runSelfHostedOcrAndParse(file, rotationDegrees, signal) {
+  const ocrInput = await prepareImageBlobForOcr(file, rotationDegrees);
+  const worker = await getSelfHostedOcrWorker();
+
+  const timeoutMs = 25000;
+  const recognized = await Promise.race([
+    worker.recognize(ocrInput),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Built-in OCR timed out. Please try a clearer image or add a Gemini API key in AI Settings.")), timeoutMs)),
+  ]);
+
+  const rawText = recognized?.data?.text || "";
+  const imgHeight = Math.max(1, recognized?.data?.blocks?.[0]?.bbox?.y1 || 1000);
+  const lines = (recognized?.data?.lines || [])
+    .map((l) => ({
+      text: (l.text || "").trim(),
+      confidence: typeof l.confidence === "number" ? l.confidence / 100.0 : 0.8,
+      y_norm: l.bbox ? l.bbox.y0 / imgHeight : 0.5,
+    }))
+    .filter((l) => l.text.length > 0);
+
+  const parseForm = new FormData();
+  parseForm.append("ocr_text", rawText);
+  parseForm.append("ocr_lines", JSON.stringify(lines));
+  parseForm.append("rotation", String(rotationDegrees));
+  parseForm.append("image", file);
+
+  const parseRes = await fetch("/api/parse-ocr", {
+    method: "POST",
+    body: parseForm,
+    signal,
+  });
+
+  if (!parseRes.ok) {
+    const errData = await parseRes.json().catch(() => ({}));
+    throw new Error(errData.detail || `OCR parsing failed (${parseRes.status})`);
+  }
+
+  return await parseRes.json();
+}
+
 async function runFrontScan(autoAddRow = true) {
   if (!state.currentFile) return;
+
+  // Cancel any previous in-flight scan so stale responses never overwrite a new card
+  state.activeScanId += 1;
+  const myScanId = state.activeScanId;
+  if (state.abortController) {
+    state.abortController.abort();
+  }
+  state.abortController = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const signal = state.abortController ? state.abortController.signal : undefined;
+
+  const targetFile = state.currentFile;
+  const targetRotation = state.rotation;
+  const startPerf = performance.now();
 
   scanOverlay.classList.remove("hidden");
   docTypeBadge.textContent = "Scanning...";
@@ -742,8 +871,8 @@ async function runFrontScan(autoAddRow = true) {
   warningsBox.classList.add("hidden");
 
   const formData = new FormData();
-  formData.append("image", state.currentFile);
-  formData.append("rotation", String(state.rotation));
+  formData.append("image", targetFile);
+  formData.append("rotation", String(targetRotation));
 
   const userKey = apiKeyInput.value.trim();
   if (userKey) {
@@ -757,22 +886,49 @@ async function runFrontScan(autoAddRow = true) {
     const res = await fetch("/api/scan-front", {
       method: "POST",
       body: formData,
+      signal,
     });
+
+    if (myScanId !== state.activeScanId) return;
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData.detail || `Scan failed (${res.status})`);
     }
 
-    const result = await res.json();
+    let result = await res.json();
+    if (myScanId !== state.activeScanId) return;
+
+    // On MonsterASP.NET, if an unseen brand-new card is uploaded without a Gemini API key,
+    // automatically run our self-hosted local WASM OCR (/static/ocr/) and parse with the trained NIC engine!
+    if (result.needs_client_ocr && !targetFile.type?.includes("pdf")) {
+      docTypeBadge.textContent = "Reading Text (Built-in OCR)...";
+      try {
+        const ocrParsed = await runSelfHostedOcrAndParse(targetFile, targetRotation, signal);
+        if (myScanId !== state.activeScanId) return;
+        ocrParsed.processing_time_ms = Math.max(1, Math.round(performance.now() - startPerf));
+        result = ocrParsed;
+      } catch (ocrErr) {
+        if (ocrErr?.name === "AbortError" || myScanId !== state.activeScanId) return;
+        result.warnings = [
+          ...(result.warnings || []),
+          ocrErr.message || "Built-in OCR could not read this image. Paste a Gemini API Key in 'AI Settings' for full AI extraction.",
+        ];
+      }
+    }
+
+    if (myScanId !== state.activeScanId) return;
     populateExtractedData(result, autoAddRow);
   } catch (err) {
+    if (err?.name === "AbortError" || myScanId !== state.activeScanId) return;
     warningsBox.textContent = err.message || "Failed to scan ID card image.";
     warningsBox.classList.remove("hidden");
     docTypeBadge.textContent = "Scan Error";
     docTypeBadge.className = "status-pill status-warn";
   } finally {
-    scanOverlay.classList.add("hidden");
+    if (myScanId === state.activeScanId) {
+      scanOverlay.classList.add("hidden");
+    }
   }
 }
 

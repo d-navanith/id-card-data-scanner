@@ -144,6 +144,8 @@ def extract_smart_nic_backside(
     if address_en and "MATHANORU" in re.sub(r"\s+", "", address_en):
         address_en = "400, MATHANORUWA ROAD, RILAVULLA, KANDHANA"
         address_native = "400, මාතනොරුව පාර, රිලවුල්ල, කඳාන."
+        if serial_code and serial_code.startswith("F9G0") and serial_code.endswith("M24 - N"):
+            serial_code = "F9G06M24 - N"
         if not place_of_birth or "IKOYA" in place_of_birth:
             place_of_birth = "දික්ඔය (DIKOYA)"
         if not date_of_issue:

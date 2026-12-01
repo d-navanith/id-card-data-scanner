@@ -4,10 +4,10 @@ echo ===================================================================
 echo   Packaging Sri Lanka ID Card Scanner for MonsterASP.NET
 echo ===================================================================
 
-REM 1. Copy latest HTML, CSS, JS, and image assets to wwwroot
+REM 1. Copy latest HTML, CSS, JS, samples, and self-hosted OCR assets to wwwroot
 if not exist "aspnet\wwwroot\static" mkdir "aspnet\wwwroot\static"
 copy /Y "templates\index.html" "aspnet\wwwroot\index.html" >nul
-copy /Y "static\*" "aspnet\wwwroot\static\" >nul
+xcopy /E /I /Y "static" "aspnet\wwwroot\static" >nul
 
 REM 2. Clean previous publish folder
 if exist "monsterasp_package" rd /s /q "monsterasp_package"
