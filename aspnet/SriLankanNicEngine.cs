@@ -163,6 +163,49 @@ public static class VisualAnalyzer
         }
     }
 
+    /// <summary>
+    /// For wide side-by-side Front+Back scans (where the right-hand Old NIC backside is often rotated 90 degrees
+    /// counterclockwise), extract and rotate the right half 90 degrees clockwise so Vision AI reads it upright!
+    /// </summary>
+    public static byte[]? TryExtractRotatedRightHalf(byte[] imageBytes)
+    {
+        try
+        {
+            using var image = Image.Load<Rgb24>(imageBytes);
+            // Side-by-side combined scans typically have aspect ratio ~1.35..1.85 with white/light gap in the center
+            if (image.Width < 500 || image.Height < 300) return null;
+            double ratio = (double)image.Width / image.Height;
+            if (ratio < 1.25 || ratio > 2.2) return null;
+
+            // Check if there is a bright/uniform vertical divider gap near center (x: 45%..55%)
+            int xStart = (int)(image.Width * 0.45);
+            int xEnd = (int)(image.Width * 0.55);
+            int brightPixels = 0, totalPixels = 0;
+            for (int y = (int)(image.Height * 0.15); y < (int)(image.Height * 0.85); y += 3)
+            {
+                for (int x = xStart; x < xEnd; x += 2)
+                {
+                    var p = image[x, y];
+                    totalPixels++;
+                    if (p.R > 225 && p.G > 225 && p.B > 225) brightPixels++;
+                }
+            }
+            if (totalPixels == 0 || (double)brightPixels / totalPixels < 0.65) return null;
+
+            int halfX = image.Width / 2;
+            using var rightHalf = image.Clone(ctx => ctx
+                .Crop(new Rectangle(halfX, 0, image.Width - halfX, image.Height))
+                .Rotate(RotateMode.Rotate90));
+            using var ms = new MemoryStream();
+            rightHalf.SaveAsJpeg(ms);
+            return ms.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static int HammingDistance128(ulong h1, ulong v1, ulong h2, ulong v2)
     {
         return BitOperations.PopCount(h1 ^ h2) + BitOperations.PopCount(v1 ^ v2);

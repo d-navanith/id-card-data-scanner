@@ -501,18 +501,19 @@ static FrontScanResponse MakeSampleAshokCombinedBoth() => new()
 static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, byte[] imageBytes, string mimeType, string apiKey)
 {
     var base64Data = Convert.ToBase64String(imageBytes);
+    var rotatedRightBytes = VisualAnalyzer.TryExtractRotatedRightHalf(imageBytes);
 
     var prompt = """
     You are an expert Sri Lankan National Identity Card (NIC) scanner and OCR engine handling highly sensitive human bio-data.
-    Read ONLY the exact characters visibly printed or handwritten on the uploaded image. NEVER invent, guess, or copy example values.
+    Read ONLY the exact characters visibly printed or handwritten on the uploaded image(s). NEVER invent, guess, or copy any external place names or personal names.
 
     Strict Accuracy & Sinhala Pronunciation Rules:
     1. First determine `card_side`: "Front", "Back", or "Both", and `document_type`: "Smart NIC", "Smart NIC (Backside)", "Old NIC", "Old NIC (Backside)", "Old NIC (Front & Back)", or "Smart NIC (Front & Back)".
-       - If BOTH Front and Back sides appear side-by-side or stacked (even if one side is rotated 90 degrees sideways!), read BOTH sides carefully and set `card_side` = "Both".
-    2. Preserve EVERY Sinhala/Tamil character and vowel sign EXACTLY as written on the card so pronunciation is never altered (pay close attention to al-lakuna `්` vs full vowel, `ල` vs `ළ`, `න` vs `ණ`, short `ු`/`ැ` vs long `ූ`/`ෑ`, e.g. `කංකානමලාගේ` vs `කංකානම්ලාගේ`, `පුරවාරාමය` vs `පූර්වාරාමය`).
+       - If two images are provided, Image 1 is the full card image and Image 2 is the right-hand backside rotated 90 degrees clockwise to upright orientation — use Image 2 to read the handwritten Sinhala Name, DOB, Birth Place, Occupation, and Address accurately!
+    2. Preserve EVERY Sinhala/Tamil character and vowel sign EXACTLY as written on the card so pronunciation is never altered (pay close attention to al-lakuna `්` vs full vowel, `ල` vs `ළ`, `න` vs `ණ`, short `ු`/`ැ` vs long `ූ`/`ෑ`).
     3. On Old NIC Front & Backside:
-       - Cross-check the 9-digit NIC number (e.g. `961230144V`) mathematically against the handwritten `උපත` (DOB) so no digit like `3` vs `8` is ever misread!
-       - If the label `වෙනත් නම්` is crossed out, the text on line 2 is a continuation of the holder's full `නම` (combine into `name_native` and `name`).
+       - Cross-check the 9-digit NIC number mathematically against the handwritten `උපත` (DOB) so no digit like `3` vs `8` is ever misread.
+       - If the label `වෙනත් නම්` is crossed out, or if the surname continues onto the second line right below `නම`, combine all lines of the person's full name into `name_native` and `name`.
        - For `ස්ත්‍රී / පුරුෂ`, the crossed-out word is NOT applicable; return the remaining un-crossed gender.
     4. Strict Side Filtering:
        - If `card_side` is "Front", return empty strings "" for `address`, `address_native`, `birth_place`, `date_of_issue`.
@@ -522,19 +523,29 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
     {
       "document_type": "Smart NIC" | "Old NIC" | "Old NIC (Backside)" | "Old NIC (Front & Back)" | "Smart NIC (Backside)" | "Smart NIC (Front & Back)",
       "card_side": "Front" | "Back" | "Both",
-      "name": "Full Name in English (properly spaced, matching exact Sinhala pronunciation)",
+      "name": "Full Name in English (UPPERCASE, properly spaced, matching exact Sinhala pronunciation)",
       "name_native": "Exact Full Name in Sinhala or Tamil Unicode as written on card",
       "other_names": "",
       "date_of_birth": "YYYY-MM-DD",
-      "birth_place": "Birth Place as written on card",
+      "birth_place": "Birth Place as written on card (Sinhala + English in parentheses if helpful)",
       "sex": "Male" | "Female" | "",
       "sex_native": "පුරුෂ" | "ස්ත්‍රී" | "",
       "id_card_no": "NIC number or Backside serial code visibly shown on card",
       "date_of_issue": "YYYY-MM-DD",
-      "address": "Address in English",
+      "address": "Address in English (UPPERCASE)",
       "address_native": "Exact Address in Sinhala or Tamil Unicode as written on card"
     }
     """;
+
+    var partsList = new List<object>
+    {
+        new { inline_data = new { mime_type = mimeType, data = base64Data } }
+    };
+    if (rotatedRightBytes != null)
+    {
+        partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(rotatedRightBytes) } });
+    }
+    partsList.Add(new { text = prompt });
 
     var requestBody = new
     {
@@ -542,11 +553,7 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
         {
             new
             {
-                parts = new object[]
-                {
-                    new { inline_data = new { mime_type = mimeType, data = base64Data } },
-                    new { text = prompt }
-                }
+                parts = partsList.ToArray()
             }
         },
         generationConfig = new
