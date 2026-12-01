@@ -50,6 +50,7 @@ const useDeviceCameraBtn = document.getElementById("useDeviceCameraBtn");
 
 let cameraStream = null;
 let currentFacingMode = "environment"; // default to rear camera for ID card photo capture
+const previewHeading = document.getElementById("previewHeading");
 const previewContainer = document.getElementById("previewContainer");
 const previewPlaceholder = document.getElementById("previewPlaceholder");
 const previewImage = document.getElementById("previewImage");
@@ -394,27 +395,30 @@ copyTextBlockBtn.addEventListener("click", () => {
 });
 
 function clearExtractedFormFields() {
-  fieldName.value = "";
-  fieldNameNative.value = "";
-  fieldDob.value = "";
-  fieldBirthPlace.value = "";
-  fieldSex.value = "";
-  fieldIdNo.value = "";
+  if (fieldName) fieldName.value = "";
+  if (fieldNameNative) fieldNameNative.value = "";
+  if (fieldDob) fieldDob.value = "";
+  if (fieldBirthPlace) fieldBirthPlace.value = "";
+  if (fieldSex) fieldSex.value = "";
+  if (fieldIdNo) fieldIdNo.value = "";
   if (fieldDateOfIssue) fieldDateOfIssue.value = "";
-  fieldAddress.value = "";
-  fieldAddressNative.value = "";
-  sexNativeHint.textContent = "";
-  dobVerifyBadge.textContent = "";
-  sexVerifyBadge.textContent = "";
-  nicFormatBadge.textContent = "";
-  nicConversionHint.classList.add("hidden");
-  docTypeBadge.textContent = "Ready to Scan";
-  docTypeBadge.className = "status-pill status-neutral";
-  cardSideBadge.textContent = "Waiting for Image";
-  cardSideBadge.className = "verify-tag";
-  warningsBox.classList.add("hidden");
+  if (fieldAddress) fieldAddress.value = "";
+  if (fieldAddressNative) fieldAddressNative.value = "";
+  if (sexNativeHint) sexNativeHint.textContent = "";
+  if (dobVerifyBadge) dobVerifyBadge.textContent = "";
+  if (sexVerifyBadge) sexVerifyBadge.textContent = "";
+  if (nicFormatBadge) nicFormatBadge.textContent = "";
+  if (nicConversionHint) nicConversionHint.classList.add("hidden");
+  if (docTypeBadge) {
+    docTypeBadge.textContent = "Ready to Scan";
+    docTypeBadge.className = "status-pill status-neutral";
+  }
+  if (cardSideBadge) {
+    cardSideBadge.textContent = "Waiting for Image";
+    cardSideBadge.className = "verify-tag";
+  }
+  if (warningsBox) warningsBox.classList.add("hidden");
   if (rawTextBlock) rawTextBlock.value = "";
-  if (rawTsvRow) rawTsvRow.value = "";
 }
 
 function handleNewImageFile(file, sampleId = null) {
@@ -425,23 +429,31 @@ function handleNewImageFile(file, sampleId = null) {
   state.currentSampleId = sampleId;
   state.rotation = 0;
 
-  fileNameLabel.textContent = file.name || "NIC image";
+  if (fileNameLabel) {
+    fileNameLabel.textContent = file.name || "NIC image";
+  }
   if (file.type === "application/pdf" || (file.name && file.name.toLowerCase().endsWith(".pdf"))) {
-    previewImage.classList.add("hidden");
+    if (previewImage) previewImage.classList.add("hidden");
     if (previewPlaceholder) {
       previewPlaceholder.textContent = `PDF Document Loaded: ${file.name}`;
       previewPlaceholder.classList.remove("hidden");
     }
   } else {
-    const objectUrl = URL.createObjectURL(file);
-    previewImage.src = objectUrl;
-    previewImage.style.transform = "rotate(0deg)";
-    previewImage.classList.remove("hidden");
+    if (previewImage) {
+      if (previewImage.src && previewImage.src.startsWith("blob:")) {
+        URL.revokeObjectURL(previewImage.src);
+      }
+      const objectUrl = URL.createObjectURL(file);
+      previewImage.src = objectUrl;
+      previewImage.style.transform = "rotate(0deg)";
+      previewImage.classList.remove("hidden");
+    }
     if (previewPlaceholder) {
       previewPlaceholder.classList.add("hidden");
     }
   }
-  previewContainer.classList.remove("hidden");
+  if (previewHeading) previewHeading.classList.remove("hidden");
+  if (previewContainer) previewContainer.classList.remove("hidden");
 
   runFrontScan(true);
 }
@@ -697,6 +709,9 @@ if (clearPreviewBtn) {
     state.currentFile = null;
     state.currentSampleId = null;
     state.rotation = 0;
+    if (previewHeading) {
+      previewHeading.classList.add("hidden");
+    }
     if (previewContainer) {
       previewContainer.classList.add("hidden");
     }
