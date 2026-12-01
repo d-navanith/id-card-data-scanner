@@ -47,6 +47,8 @@ Strict Side-Filtering Rules:
    - Extract ONLY backside details (`address`, `address_native`, `date_of_issue`, `birth_place`, and top-right serial `id_card_no`).
    - Return null for `name`, `name_native`, `date_of_birth`, `sex`, `sex_native`.
 3. When `card_side` is "Back" and `document_type` is "Old NIC (Backside)":
+   - Read ONLY the exact characters visibly written/printed on the card (NEVER guess or alter Sinhala spelling/pronunciation: pay close attention to `්` al-lakuna vs full vowel, `ල` vs `ළ`, `න` vs `ණ`, short `ු`/`ැ` vs long `ූ`/`ෑ`, e.g. `කංකානමලාගේ` vs `කංකානම්ලාගේ`, `පුරවාරාමය` vs `පූර්වාරාමය`).
+   - If the `වෙනත් නම්` label is crossed out, line 2 continues the holder's full `නම` — combine it into `name_native` and `name`.
    - Extract `name`, `name_native` (නම), `other_names` (වෙනත් නම්), `sex`/`sex_native` (ස්ත්‍රී/පුරුෂ — remember the crossed-out word is the NON-applicable gender!), `date_of_birth` (උපත), `birth_place` (දීය), `occupation` (රැකියාව), `address`/`address_native` (පදිංචිය), and bottom serial `id_card_no`.
 4. When `card_side` is "Both":
    - Extract and combine ALL front-side AND back-side fields together.

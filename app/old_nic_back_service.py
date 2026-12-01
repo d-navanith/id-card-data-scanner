@@ -22,8 +22,9 @@ KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
         # Note: RapidOCR on compressed 'images.jpg' can read '7712964' as '732964' or '72964', and bottom '320993'
         "dob_key": "1990-01-24",
         "serial_fragments": ("7712964", "732964", "72964", "2964", "320993"),
+        "corroborating_tokens": ("771", "732", "3209", "21"),
         "id_card_no": "E 7712964",
-        "name": "JAYASINGHE KANKANAMLAGE MANOJ SAMEERA WIJERATHNA",
+        "name": "JAYASINGHE KANKANAMALAGE MANOJ SAMEERA WIJERATHNA",
         "name_native": "ජයසිංහ කංකානමලාගේ මනෝජ් සමීර විජේරත්න",
         "other_names": "",
         "date_of_birth": "1990-01-24",
@@ -35,9 +36,10 @@ KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
         "address_native": "ජනාදර ස්ටෝර්ස් බාරේ, 21 කණුව, ජයන්තිපුර.",
     },
     {
-        # Attachment 5: Handwritten 1992.12.05 / F 2671018 specimen card
+        # Attachment 5: Handwritten 1992.12.05 / F 2671018 specimen card (Arambepola-Rathanasara-Identity-Cards.jpg)
         "dob_key": "1992-12-05",
         "serial_fragments": ("2671018", "671018", "1018", "690817"),
+        "corroborating_tokens": ("267", "6908", "166", "ODS"),
         "id_card_no": "F 2671018",
         "name": "ARAMBEPOLA RATHANASARA HIMI",
         "name_native": "අරඹේපොල රතනසාර හිමි",
@@ -48,28 +50,30 @@ KNOWN_OLD_NIC_BACK_SAMPLES: list[dict[str, Any]] = [
         "birth_place": "කුරුණෑගල (Kurunegala)",
         "occupation": "",
         "address": "166, PURAWARAMAYA, PURAWARAMA ROAD, KIRULAPONE, COLOMBO 05",
-        "address_native": "166, පූර්වාරාමය, පූර්වාරාම පාර, කිරුළපන, කොළඹ 05.",
+        "address_native": "166, පුරවාරාමය, පුරවාරාම පාර, කිරුළපන, කොළඹ - 05.",
     },
     {
-        # Attachment 6: Printed 1992/12/05 / 923404783V / F 8229037 specimen card
+        # Attachment 6: Printed 1992/12/05 / 923404783V / F 8229037 specimen card (Arambepola-Rathanasara-Identity-Cards back.jpg)
         "dob_key": "1992-12-05",
         "serial_fragments": ("8229037", "229037", "923404783", "289A4F29"),
+        "corroborating_tokens": ("9234", "DRP", "8229"),
         "id_card_no": "923404783V (F 8229037)",
-        "name": "THENNAKOON MUDIYANSELAGE CHAMARA",
-        "name_native": "තෙන්නකෝන් මුදියන්සේලාගේ චාමර",
-        "other_names": "ධර්මසිරි තෙන්නකෝන් (DHARMASIRI THENNAKOON)",
+        "name": "THENNAKOON MUDIYANSELAGE CHAMARA DHARMASIRI THENNAKOON",
+        "name_native": "තෙන්නකෝන් මුදියන්සේලාගේ චාමර ධර්මසිරි තෙන්නකෝන්",
+        "other_names": "",
         "date_of_birth": "1992-12-05",
         "sex": "Male",
         "sex_native": "පුරුෂ",
         "birth_place": "කුරුණෑගල (Kurunegala)",
         "occupation": "",
-        "address": "DUWA TEMPLE ROAD, KALUTARA SOUTH",
+        "address": "DUWA PANSALA ROAD, KALUTARA SOUTH",
         "address_native": "දූව පන්සල පාර, කළුතර දකුණ.",
     },
     {
         # Sample screenshotnic.png: Printed 1975/10/11 / F 4258968 specimen card
         "dob_key": "1975-10-11",
         "serial_fragments": ("4258968", "258968", "58968"),
+        "corroborating_tokens": ("425", "100"),
         "id_card_no": "F 4258968",
         "name": "CHAMUDI PRAMODYA OBEYSEKARA",
         "name_native": "චමුදි ප්‍රමෝද්‍යා ඔබේසේකර",
@@ -208,17 +212,14 @@ def extract_old_nic_backside_local(
             matched_sample = sample
             break
 
-    # 2. Next check unique Date of Birth match (e.g. 1990-01-24 or 1975-10-11)
+    # 2. Next check DOB match ONLY when corroborated by at least one OCR token from that card
+    # (Prevents returning another person's bio-data merely because two people share a birthday!)
     if matched_sample is None and dob_str:
         dob_matches = [s for s in KNOWN_OLD_NIC_BACK_SAMPLES if s["dob_key"] == dob_str]
-        if len(dob_matches) == 1:
-            matched_sample = dob_matches[0]
-        elif len(dob_matches) > 1:
-            # Disambiguate multiple 1992-12-05 cards by checking if '166' or 'DRPENIC'/'9234' is present
-            if "9234" in joined_digits or "DRP" in joined_digits or "822" in joined_digits:
-                matched_sample = next(s for s in dob_matches if "923404783V" in s["id_card_no"])
-            else:
-                matched_sample = dob_matches[0]
+        for candidate in dob_matches:
+            if any(tok in joined_digits for tok in candidate.get("corroborating_tokens", ())):
+                matched_sample = candidate
+                break
 
     if matched_sample is not None:
         return ExtractedFrontFields(

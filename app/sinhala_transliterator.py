@@ -36,6 +36,7 @@ EXACT_SINHALA_NAME_MAP: dict[str, str] = {
     "JAYAWARDENA": "ජයවර්ධන",
     "JAYAWARDHANA": "ජයවර්ධන",
     "JAYASINGHE": "ජයසිංහ",
+    "KANKANAMALAGE": "කංකානමලාගේ",
     "KANKANAMLAGE": "කංකානමලාගේ",
     "KANKANAMGE": "කංකානම්ගේ",
     "MANOJ": "මනෝජ්",
