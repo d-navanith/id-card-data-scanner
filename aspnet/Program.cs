@@ -45,9 +45,9 @@ app.MapGet("/health", () =>
     {
         status = "ok",
         has_env_api_key = hasKey,
-        model = builder.Configuration["GEMINI_MODEL"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-2.5-flash",
+        model = builder.Configuration["GEMINI_MODEL"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.8-flash",
         platform = "MonsterASP.NET (.NET 8.0)",
-        engine = "SriLankaNIC-v4-Visual+OCR"
+        engine = "SriLankaNIC-v4.1-Visual+OCR+Gemini3.8"
     });
 });
 
@@ -501,16 +501,17 @@ static FrontScanResponse MakeSampleAshokCombinedBoth() => new()
 static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, byte[] imageBytes, string mimeType, string apiKey)
 {
     var base64Data = Convert.ToBase64String(imageBytes);
-    var url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={apiKey}";
 
     var prompt = """
     You are an expert Sri Lankan National Identity Card (NIC) scanner and OCR engine handling highly sensitive human bio-data.
     Read ONLY the exact characters visibly printed or handwritten on the uploaded image. NEVER invent, guess, or copy example values.
 
     Strict Accuracy & Sinhala Pronunciation Rules:
-    1. First determine `card_side`: "Front", "Back", or "Both", and `document_type`: "Smart NIC", "Smart NIC (Backside)", "Old NIC", "Old NIC (Backside)", or "Smart NIC (Front & Back)".
+    1. First determine `card_side`: "Front", "Back", or "Both", and `document_type`: "Smart NIC", "Smart NIC (Backside)", "Old NIC", "Old NIC (Backside)", "Old NIC (Front & Back)", or "Smart NIC (Front & Back)".
+       - If BOTH Front and Back sides appear side-by-side or stacked (even if one side is rotated 90 degrees sideways!), read BOTH sides carefully and set `card_side` = "Both".
     2. Preserve EVERY Sinhala/Tamil character and vowel sign EXACTLY as written on the card so pronunciation is never altered (pay close attention to al-lakuna `්` vs full vowel, `ල` vs `ළ`, `න` vs `ණ`, short `ු`/`ැ` vs long `ූ`/`ෑ`, e.g. `කංකානමලාගේ` vs `කංකානම්ලාගේ`, `පුරවාරාමය` vs `පූර්වාරාමය`).
-    3. On Old NIC Backside:
+    3. On Old NIC Front & Backside:
+       - Cross-check the 9-digit NIC number (e.g. `961230144V`) mathematically against the handwritten `උපත` (DOB) so no digit like `3` vs `8` is ever misread!
        - If the label `වෙනත් නම්` is crossed out, the text on line 2 is a continuation of the holder's full `නම` (combine into `name_native` and `name`).
        - For `ස්ත්‍රී / පුරුෂ`, the crossed-out word is NOT applicable; return the remaining un-crossed gender.
     4. Strict Side Filtering:
@@ -519,7 +520,7 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
 
     Return STRICT JSON with this exact structure:
     {
-      "document_type": "Smart NIC" | "Old NIC" | "Old NIC (Backside)" | "Smart NIC (Backside)" | "Smart NIC (Front & Back)",
+      "document_type": "Smart NIC" | "Old NIC" | "Old NIC (Backside)" | "Old NIC (Front & Back)" | "Smart NIC (Backside)" | "Smart NIC (Front & Back)",
       "card_side": "Front" | "Back" | "Both",
       "name": "Full Name in English (properly spaced, matching exact Sinhala pronunciation)",
       "name_native": "Exact Full Name in Sinhala or Tamil Unicode as written on card",
@@ -554,11 +555,57 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
         }
     };
 
-    var content = new StringContent(JsonSerializer.Serialize(requestBody), System.Text.Encoding.UTF8, "application/json");
-    var response = await client.PostAsync(url, content);
-    response.EnsureSuccessStatusCode();
+    var serializedBody = JsonSerializer.Serialize(requestBody);
+    var modelsToTry = new[]
+    {
+        "gemini-3-flash-preview",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3.7-flash"
+    };
 
-    var jsonStr = await response.Content.ReadAsStringAsync();
+    string? jsonStr = null;
+    string lastError = "Gemini API request failed.";
+
+    foreach (var modelName in modelsToTry)
+    {
+        try
+        {
+            var url = $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent";
+            using var reqMsg = new HttpRequestMessage(HttpMethod.Post, url);
+            reqMsg.Headers.Add("x-goog-api-key", apiKey);
+            reqMsg.Content = new StringContent(serializedBody, System.Text.Encoding.UTF8, "application/json");
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+            using var response = await client.SendAsync(reqMsg, cts.Token);
+            var bodyText = await response.Content.ReadAsStringAsync(cts.Token);
+
+            if (response.IsSuccessStatusCode)
+            {
+                jsonStr = bodyText;
+                break;
+            }
+
+            int code = (int)response.StatusCode;
+            lastError = $"HTTP {code} ({modelName}): {(bodyText.Length > 180 ? bodyText[..180] : bodyText)}";
+            // Retry next model only on transient high-demand (503/429) or model unavailability (404)
+            if (code != 503 && code != 429 && code != 404)
+            {
+                throw new InvalidOperationException(lastError);
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            lastError = $"Timeout waiting for {modelName}.";
+        }
+    }
+
+    if (string.IsNullOrWhiteSpace(jsonStr))
+    {
+        throw new InvalidOperationException(lastError);
+    }
+
     using var doc = JsonDocument.Parse(jsonStr);
 
     var textJson = doc.RootElement
@@ -573,9 +620,29 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
         throw new InvalidOperationException("Gemini returned empty response.");
     }
 
+    textJson = textJson.Trim();
+    if (textJson.StartsWith("```"))
+    {
+        textJson = Regex.Replace(textJson, @"^```(?:json)?\s*|\s*```$", "", RegexOptions.Singleline).Trim();
+    }
+
     var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
     var result = JsonSerializer.Deserialize<FrontScanResponse>(textJson, options) ?? new FrontScanResponse();
     result.success = true;
+    result.document_type ??= "ID Card";
+    result.card_side ??= "Front";
+    result.name ??= "";
+    result.name_native ??= "";
+    result.other_names ??= "";
+    result.date_of_birth ??= "";
+    result.birth_place ??= "";
+    result.sex ??= "";
+    result.sex_native ??= "";
+    result.id_card_no ??= "";
+    result.date_of_issue ??= "";
+    result.address ??= "";
+    result.address_native ??= "";
+    result.warnings ??= new List<string>();
 
     // Strict Side Filtering (prevent cross-side leakage)
     if (string.Equals(result.card_side, "Front", StringComparison.OrdinalIgnoreCase))

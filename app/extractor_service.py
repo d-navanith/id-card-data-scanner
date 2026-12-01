@@ -69,38 +69,51 @@ def normalize_date_string(raw_date: str | None) -> str:
 
 
 def extract_with_gemini(image: PreparedImage, api_key: str, model_name: str | None = None) -> ExtractedFrontFields:
-    """Call Gemini Interactions API with structured output to extract Front, Back, or Both sides."""
+    """Call Gemini Interactions API with structured output and automatic resilience fallback."""
     from google import genai
 
-    model = (model_name or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)).strip() or DEFAULT_GEMINI_MODEL
-    if model.startswith(("gemini-2.5", "gemini-2.0", "gemini-1.5")):
-        model = DEFAULT_GEMINI_MODEL
+    primary = (model_name or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)).strip() or DEFAULT_GEMINI_MODEL
+    if primary.startswith(("gemini-2.5", "gemini-2.0", "gemini-1.5")):
+        primary = DEFAULT_GEMINI_MODEL
 
+    models_to_try = [primary] + [
+        m
+        for m in ("gemini-3-flash-preview", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+        if m != primary
+    ]
     client = genai.Client(api_key=api_key)
     b64_image = base64.b64encode(image.data).decode("utf-8")
 
-    interaction = client.interactions.create(
-        model=model,
-        input=[
-            {"type": "text", "text": EXTRACTION_PROMPT},
-            {
-                "type": "image",
-                "data": b64_image,
-                "mime_type": image.mime_type,
-            },
-        ],
-        response_format={
-            "type": "text",
-            "mime_type": "application/json",
-            "schema": ExtractedFrontFields.model_json_schema(),
-        },
-        store=False,
-    )
+    last_exc: Exception | None = None
+    for candidate_model in models_to_try:
+        try:
+            interaction = client.interactions.create(
+                model=candidate_model,
+                input=[
+                    {"type": "text", "text": EXTRACTION_PROMPT},
+                    {
+                        "type": "image",
+                        "data": b64_image,
+                        "mime_type": image.mime_type,
+                    },
+                ],
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": ExtractedFrontFields.model_json_schema(),
+                },
+                store=False,
+            )
+            if interaction.output_text:
+                return ExtractedFrontFields.model_validate_json(interaction.output_text)
+            last_exc = RuntimeError(f"{candidate_model} returned an empty response.")
+        except Exception as exc:
+            last_exc = exc
+            err_s = str(exc).upper()
+            if not any(k in err_s for k in ("503", "UNAVAILABLE", "429", "404", "NOT_FOUND")):
+                raise
 
-    if not interaction.output_text:
-        raise RuntimeError("Gemini returned an empty response.")
-
-    return ExtractedFrontFields.model_validate_json(interaction.output_text)
+    raise last_exc or RuntimeError("Gemini extraction failed.")
 
 
 def scan_id_card_front(
