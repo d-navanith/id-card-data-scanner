@@ -535,6 +535,11 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
         new { inline_data = new { mime_type = mimeType, data = base64Data } }
     };
     int imgNum = 2;
+    if (crops.ZoomedFront != null)
+    {
+        imageDesc.Add($"- Image {imgNum++}: 2x zoomed Front side (read exact printed NIC number, Date of Issue, and portrait here FIRST)");
+        partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(crops.ZoomedFront) } });
+    }
     if (crops.RotatedBackside != null)
     {
         imageDesc.Add($"- Image {imgNum++}: Upright 90°-rotated backside");
@@ -542,12 +547,12 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
     }
     if (crops.NameStrip != null)
     {
-        imageDesc.Add($"- Image {imgNum++}: 3x zoomed high-contrast crop of the Name (නම) field");
+        imageDesc.Add($"- Image {imgNum++}: 3x zoomed crop of the Name (නම) field");
         partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(crops.NameStrip) } });
     }
     if (crops.AddressStrip != null)
     {
-        imageDesc.Add($"- Image {imgNum++}: 3x zoomed high-contrast crop of the Address (පදිංචිය) field");
+        imageDesc.Add($"- Image {imgNum++}: 3x zoomed crop of the Address (පදිංචිය) field");
         partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(crops.AddressStrip) } });
     }
 
@@ -568,7 +573,7 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
     CRITICAL ACCURACY & SINHALA PRONUNCIATION RULES:
     - Read EVERY Sinhala/Tamil/English character strictly from the actual ink strokes visible in the zoomed images. NEVER invent, guess, or auto-complete a town or name from nearby geography!
     - Inspect Sinhala consonant & vowel strokes carefully: `්` al-lakuna vs full vowel, `ද` (da) vs `ත` (ta), `දු` (du) vs `තු` (tu), `ක` (ka) vs `න` (na), `ල` (la) vs `ළ` (ḷa), `න` (na) vs `ණ` (ṇa), `ම` (ma) vs `ව` (va), short `ු`/`ැ` vs long `ූ`/`ෑ`.
-    - First read `id_card_no` and verify `sex` & `date_of_birth` mathematically from the Sri Lankan NIC day-code (days 001-366 = Male / පුරුෂ, days 501-866 = Female / ස්ත්‍රී). On Old NIC backsides, the crossed-out word in `ස්ත්‍රී / පුරුෂ` is NOT the holder's sex.
+    - STEP 1 (FRONT FIRST): Read `id_card_no` LITERALLY digit-by-digit from the printed Front card — NEVER alter any digit of `id_card_no`! Then compute `sex` from those exact printed digits (days 001-366 = Male / පුරුෂ, days 501-866 = Female / ස්ත්‍රී). On Old NIC backsides, the crossed-out word in `ස්ත්‍රී / පුරුෂ` is NOT the holder's sex.
     - If a surname continues onto line 2 right below `නම` (or if `වෙනත් නම්` is crossed out), combine all name lines into full `name_native` and `name`.
     - `name` (English UPPERCASE) MUST be a strict phonetic transliteration of `name_native` so English and Sinhala pronunciation match 100%.
     - `address` (English UPPERCASE) MUST match `address_native` (translate `පාර` -> `ROAD`).

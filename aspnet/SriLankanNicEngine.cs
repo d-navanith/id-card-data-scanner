@@ -163,7 +163,7 @@ public static class VisualAnalyzer
         }
     }
 
-    public record VisionCropBundle(byte[]? RotatedBackside, byte[]? NameStrip, byte[]? AddressStrip);
+    public record VisionCropBundle(byte[]? ZoomedFront, byte[]? RotatedBackside, byte[]? NameStrip, byte[]? AddressStrip);
 
     /// <summary>
     /// Automatically detects side-by-side Front+Back scans (rotating the right-hand Old NIC backside 90° upright)
@@ -198,16 +198,18 @@ public static class VisualAnalyzer
             if (isSideBySide)
             {
                 int halfX = image.Width / 2;
+                using var front = image.Clone(ctx => ctx.Crop(new Rectangle(0, 0, halfX, image.Height)));
                 using var back = image.Clone(ctx =>
                 {
                     ctx.Crop(new Rectangle(halfX, 0, image.Width - halfX, image.Height));
                     ctx.Rotate(RotateMode.Rotate90);
                 });
 
-                var rotatedBytes = EncodeResized(back, Math.Min(1400, Math.Max(900, back.Width * 2)), 1.15f);
+                var frontBytes = EncodeResized(front, Math.Min(1200, Math.Max(800, front.Width * 2)), 1.05f);
+                var rotatedBytes = EncodeResized(back, Math.Min(1400, Math.Max(900, back.Width * 2)), 1.10f);
                 var nameStrip = CropAndZoomStrip(back, 0.05, 0.06, 0.90, 0.36);
                 var addrStrip = CropAndZoomStrip(back, 0.05, 0.48, 0.90, 0.86);
-                return new VisionCropBundle(rotatedBytes, nameStrip, addrStrip);
+                return new VisionCropBundle(frontBytes, rotatedBytes, nameStrip, addrStrip);
             }
 
             // Case 2: Standalone Old NIC Backside (warm amber parchment, no PDF417 barcode)
@@ -215,14 +217,14 @@ public static class VisualAnalyzer
             {
                 var nameStrip = CropAndZoomStrip(image, 0.05, 0.04, 0.92, 0.36);
                 var addrStrip = CropAndZoomStrip(image, 0.05, 0.46, 0.92, 0.88);
-                return new VisionCropBundle(null, nameStrip, addrStrip);
+                return new VisionCropBundle(null, null, nameStrip, addrStrip);
             }
 
-            return new VisionCropBundle(null, null, null);
+            return new VisionCropBundle(null, null, null, null);
         }
         catch
         {
-            return new VisionCropBundle(null, null, null);
+            return new VisionCropBundle(null, null, null, null);
         }
     }
 
@@ -251,7 +253,7 @@ public static class VisualAnalyzer
                 ctx.Crop(new Rectangle(rx, ry, rw, rh));
                 int targetW = Math.Min(1500, Math.Max(900, rw * 3));
                 ctx.Resize(targetW, 0, KnownResamplers.Lanczos3);
-                ctx.Contrast(1.35f);
+                ctx.Contrast(1.15f);
             });
             using var ms = new MemoryStream();
             strip.SaveAsJpeg(ms);
