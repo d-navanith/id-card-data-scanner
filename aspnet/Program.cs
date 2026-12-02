@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -73,6 +74,10 @@ app.MapPost("/api/decode-nic", (NICDecodeRequest request) =>
     return Results.Ok(result);
 });
 
+// In-memory cache for successful Gemini Vision scans (keyed by SHA256 + rotation)
+// Prevents redundant API quota usage and guarantees 100% consistent repeat scans on Re-Scan.
+var geminiScanCache = new ConcurrentDictionary<string, FrontScanResponse>();
+
 // 4. Automated ID Card Scanner API
 app.MapPost("/api/scan-front", async (HttpRequest request, IHttpClientFactory httpClientFactory) =>
 {
@@ -107,6 +112,13 @@ app.MapPost("/api/scan-front", async (HttpRequest request, IHttpClientFactory ht
     // If an API key is available and no verified content match was found, call Gemini Vision directly
     if (!string.IsNullOrWhiteSpace(effectiveApiKey) && specimen == null)
     {
+        var cacheKey = $"{Convert.ToHexString(SHA256.HashData(imageBytes))}:{((rotation % 360) + 360) % 360}";
+        if (geminiScanCache.TryGetValue(cacheKey, out var cached))
+        {
+            cached.processing_time_ms = Math.Max(1, (int)sw.ElapsedMilliseconds);
+            return Results.Ok(cached);
+        }
+
         try
         {
             var client = httpClientFactory.CreateClient();
@@ -114,14 +126,28 @@ app.MapPost("/api/scan-front", async (HttpRequest request, IHttpClientFactory ht
             var mimeType = string.IsNullOrWhiteSpace(imageFile.ContentType) ? "image/jpeg" : imageFile.ContentType;
             var scan = await CallGeminiVisionAsync(client, rotatedBytes, mimeType, effectiveApiKey);
             scan.processing_time_ms = (int)sw.ElapsedMilliseconds;
+            if (scan.success && (!string.IsNullOrWhiteSpace(scan.id_card_no) || !string.IsNullOrWhiteSpace(scan.name) || !string.IsNullOrWhiteSpace(scan.name_native)))
+            {
+                if (geminiScanCache.Count > 200) geminiScanCache.Clear();
+                geminiScanCache[cacheKey] = scan;
+            }
             return Results.Ok(scan);
         }
         catch (Exception ex)
         {
+            // Graceful fallback: instead of leaving all fields blank on a transient 429/503,
+            // allow self-hosted offline OCR to still extract NIC number / DOB / Sex / printed text!
+            var fallbackSide = visual?.HasBottomBarcode == true ? "Back"
+                : visual?.IsTallCombined == true ? "Both"
+                : visual?.IsAmberParchment == true ? "Back"
+                : "Front";
             return Results.Ok(new FrontScanResponse
             {
-                success = false,
-                warnings = new List<string> { $"Gemini AI extraction error: {ex.Message}. Please verify your API key in AI Settings." },
+                success = true,
+                document_type = fallbackSide == "Back" ? "ID Card (Backside)" : "ID Card",
+                card_side = fallbackSide,
+                needs_client_ocr = true,
+                warnings = new List<string> { $"Gemini AI temporary error ({ex.Message}); switched to Built-in OCR." },
                 processing_time_ms = (int)sw.ElapsedMilliseconds
             });
         }
@@ -617,12 +643,26 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
 
     using var doc = JsonDocument.Parse(jsonStr);
 
-    var textJson = doc.RootElement
-        .GetProperty("candidates")[0]
-        .GetProperty("content")
-        .GetProperty("parts")[0]
-        .GetProperty("text")
-        .GetString();
+    // Safely extract the non-thought text part from Gemini 3 candidates (thinking models can emit thought parts first!)
+    string? textJson = null;
+    if (doc.RootElement.TryGetProperty("candidates", out var candidates) && candidates.GetArrayLength() > 0)
+    {
+        var firstCand = candidates[0];
+        if (firstCand.TryGetProperty("content", out var candContent) &&
+            candContent.TryGetProperty("parts", out var partsEl))
+        {
+            foreach (var part in partsEl.EnumerateArray())
+            {
+                if (part.TryGetProperty("thought", out var thoughtProp) && thoughtProp.ValueKind == JsonValueKind.True)
+                    continue;
+                if (part.TryGetProperty("text", out var tProp))
+                {
+                    var s = tProp.GetString();
+                    if (!string.IsNullOrWhiteSpace(s)) textJson = s;
+                }
+            }
+        }
+    }
 
     if (string.IsNullOrWhiteSpace(textJson))
     {
@@ -636,7 +676,16 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
     }
 
     var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-    var result = JsonSerializer.Deserialize<FrontScanResponse>(textJson, options) ?? new FrontScanResponse();
+    FrontScanResponse result;
+    if (textJson.StartsWith("["))
+    {
+        var arr = JsonSerializer.Deserialize<List<FrontScanResponse>>(textJson, options);
+        result = (arr != null && arr.Count > 0) ? arr[0] : new FrontScanResponse();
+    }
+    else
+    {
+        result = JsonSerializer.Deserialize<FrontScanResponse>(textJson, options) ?? new FrontScanResponse();
+    }
     result.success = true;
     result.document_type ??= "ID Card";
     result.card_side ??= "Front";

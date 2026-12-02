@@ -197,11 +197,10 @@ public static class VisualAnalyzer
             {
                 ctx.Crop(new Rectangle(halfX, 0, image.Width - halfX, image.Height));
                 ctx.Rotate(RotateMode.Rotate90);
-                // Upscale 2x (up to ~1400px wide) and gently boost contrast + sharpness for faint handwritten Sinhala
+                // Upscale 2x (up to ~1400px wide) with gentle contrast boost for faint handwritten Sinhala
                 int targetW = Math.Min(1400, rightHalfWidth(image.Height));
                 ctx.Resize(targetW, 0, KnownResamplers.Lanczos3);
-                ctx.Contrast(1.45f);
-                ctx.GaussianSharpen(1.1f);
+                ctx.Contrast(1.15f);
             });
             using var ms = new MemoryStream();
             rightHalf.SaveAsJpeg(ms);
