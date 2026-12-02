@@ -193,9 +193,16 @@ public static class VisualAnalyzer
             if (totalPixels == 0 || (double)brightPixels / totalPixels < 0.65) return null;
 
             int halfX = image.Width / 2;
-            using var rightHalf = image.Clone(ctx => ctx
-                .Crop(new Rectangle(halfX, 0, image.Width - halfX, image.Height))
-                .Rotate(RotateMode.Rotate90));
+            using var rightHalf = image.Clone(ctx =>
+            {
+                ctx.Crop(new Rectangle(halfX, 0, image.Width - halfX, image.Height));
+                ctx.Rotate(RotateMode.Rotate90);
+                // Upscale 2x (up to ~1400px wide) and gently boost contrast + sharpness for faint handwritten Sinhala
+                int targetW = Math.Min(1400, rightHalfWidth(image.Height));
+                ctx.Resize(targetW, 0, KnownResamplers.Lanczos3);
+                ctx.Contrast(1.45f);
+                ctx.GaussianSharpen(1.1f);
+            });
             using var ms = new MemoryStream();
             rightHalf.SaveAsJpeg(ms);
             return ms.ToArray();
@@ -205,6 +212,8 @@ public static class VisualAnalyzer
             return null;
         }
     }
+
+    private static int rightHalfWidth(int rotatedWidth) => Math.Max(900, rotatedWidth * 2);
 
     public static int HammingDistance128(ulong h1, ulong v1, ulong h2, ulong v2)
     {

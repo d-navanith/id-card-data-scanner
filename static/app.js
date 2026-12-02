@@ -1035,15 +1035,22 @@ function applyNicDecodeBadges(nicDecode, cardSide = "Front", docType = "") {
   nicFormatBadge.className = "verify-tag verified";
 
   if (fieldDob.value && nicDecode.derived_dob && fieldDob.value !== nicDecode.derived_dob) {
-    dobVerifyBadge.textContent = "Card Printed DOB";
-    dobVerifyBadge.className = "verify-tag verified";
+    dobVerifyBadge.textContent = "DOB Mismatch";
+    dobVerifyBadge.className = "verify-tag invalid";
   } else {
     dobVerifyBadge.textContent = "NIC Verified";
     dobVerifyBadge.className = "verify-tag verified";
   }
 
-  sexVerifyBadge.textContent = "Verified";
-  sexVerifyBadge.className = "verify-tag verified";
+  const displayedSex = (fieldSex.value || "").toLowerCase();
+  const expectedSex = (nicDecode.derived_sex || "").toLowerCase();
+  if (expectedSex && displayedSex && !displayedSex.startsWith(expectedSex)) {
+    sexVerifyBadge.textContent = `NIC says ${nicDecode.derived_sex}`;
+    sexVerifyBadge.className = "verify-tag invalid";
+  } else {
+    sexVerifyBadge.textContent = "NIC Verified";
+    sexVerifyBadge.className = "verify-tag verified";
+  }
 
   const hints = [];
   if (nicDecode.age !== null && nicDecode.age !== undefined) {

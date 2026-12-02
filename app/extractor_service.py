@@ -194,23 +194,27 @@ def scan_id_card_front(
         final_sex = ""
         final_sex_native = ""
 
-    # Enrich missing DOB or Sex using NIC math ONLY on Front or Combined ("Both") cards
+    # Enforce mathematically guaranteed DOB & Sex from valid Sri Lankan NIC on Front or Combined ("Both") cards
     if nic_decode.is_valid and card_side in {"Front", "Both"}:
         if doc_type == "Unknown":
             doc_type = "Smart NIC" if nic_decode.nic_format == "New (12-Digit)" else "Old NIC"
 
-        if not final_dob and nic_decode.derived_dob:
-            final_dob = nic_decode.derived_dob
-            warnings.append(
-                f"Date of Birth was not visible on this side; auto-filled ({final_dob}) from NIC number."
-            )
+        if nic_decode.derived_dob:
+            if not final_dob:
+                final_dob = nic_decode.derived_dob
+                warnings.append(
+                    f"Date of Birth was not visible on this side; auto-filled ({final_dob}) from NIC number."
+                )
+            elif final_dob != nic_decode.derived_dob:
+                final_dob = nic_decode.derived_dob
 
-        if not final_sex and nic_decode.derived_sex:
+        if nic_decode.derived_sex:
+            if not final_sex:
+                warnings.append(
+                    f"Sex was not visible on this side; auto-filled ({nic_decode.derived_sex}) from NIC number."
+                )
             final_sex = nic_decode.derived_sex
             final_sex_native = "පුරුෂ" if final_sex == "Male" else "ස්ත්‍රී"
-            warnings.append(
-                f"Sex was not visible on this side; auto-filled ({final_sex}) from NIC number."
-            )
 
     elapsed_ms = int((time.perf_counter() - start_time) * 1000)
 
