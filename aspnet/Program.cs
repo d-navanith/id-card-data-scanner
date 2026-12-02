@@ -48,7 +48,7 @@ app.MapGet("/health", () =>
         has_env_api_key = hasKey,
         model = builder.Configuration["GEMINI_MODEL"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3-flash-preview",
         platform = "MonsterASP.NET (.NET 8.0)",
-        engine = "SriLankaNIC-v4.2-Deterministic-NIC-Verified"
+        engine = "SriLankaNIC-v4.3-HighRes-7Field-ZoneCrop"
     });
 });
 
@@ -124,7 +124,7 @@ app.MapPost("/api/scan-front", async (HttpRequest request, IHttpClientFactory ht
             var client = httpClientFactory.CreateClient();
             var rotatedBytes = VisualAnalyzer.ApplyRotation(imageBytes, rotation);
             var mimeType = string.IsNullOrWhiteSpace(imageFile.ContentType) ? "image/jpeg" : imageFile.ContentType;
-            var scan = await CallGeminiVisionAsync(client, rotatedBytes, mimeType, effectiveApiKey);
+            var scan = await CallGeminiVisionAsync(client, rotatedBytes, mimeType, effectiveApiKey, visual);
             scan.processing_time_ms = (int)sw.ElapsedMilliseconds;
             if (scan.success && (!string.IsNullOrWhiteSpace(scan.id_card_no) || !string.IsNullOrWhiteSpace(scan.name) || !string.IsNullOrWhiteSpace(scan.name_native)))
             {
@@ -524,52 +524,75 @@ static FrontScanResponse MakeSampleAshokCombinedBoth() => new()
 // ----------------------------------------------------
 // Gemini Vision Integration
 // ----------------------------------------------------
-static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, byte[] imageBytes, string mimeType, string apiKey)
+static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, byte[] imageBytes, string mimeType, string apiKey, VisualFeatures? visual)
 {
     var base64Data = Convert.ToBase64String(imageBytes);
-    var rotatedRightBytes = VisualAnalyzer.TryExtractRotatedRightHalf(imageBytes);
+    var crops = VisualAnalyzer.ExtractVisionAuxiliaryCrops(imageBytes, visual);
 
-    var prompt = """
-    You are a precision Sri Lankan National Identity Card (NIC) OCR specialist handling highly sensitive human bio-data.
-    Read ONLY the exact characters visibly printed or handwritten on the uploaded image(s). NEVER invent, guess, or copy any external place names or personal names.
-
-    Strict Accuracy & Sinhala Pronunciation Rules:
-    1. First determine `card_side`: "Front", "Back", or "Both", and `document_type`: "Smart NIC", "Smart NIC (Backside)", "Old NIC", "Old NIC (Backside)", "Old NIC (Front & Back)", or "Smart NIC (Front & Back)".
-       - If two images are provided, Image 1 is the full card image and Image 2 is the right-hand backside rotated 90 degrees upright and sharpened — use Image 2 to read the handwritten Sinhala Name, DOB, Birth Place, Occupation, and Address accurately!
-    2. First read `id_card_no` and mathematically verify `sex` & `date_of_birth` from the Sri Lankan NIC day-code (days 001-366 = Male / පුරුෂ, days 501-866 = Female / ස්ත්‍රී). Note that on Old NIC backsides, the crossed-out word in `ස්ත්‍රී / පුරුෂ` is NOT the holder's sex.
-    3. Read handwritten/printed Sinhala or Tamil letter-by-letter into `name_native`, `birth_place`, and `address_native`, preserving EVERY Sinhala character and vowel sign (`්` al-lakuna, `ල`/`ළ`, `න`/`ණ`, short `ු`/`ැ` vs long `ූ`/`ෑ`).
-       - If the surname continues onto line 2 right below `නම` (or if `වෙනත් නම්` is crossed out), combine all name lines into full `name_native` and `name`.
-       - `name` (English) MUST be a strict letter-for-letter phonetic transliteration of `name_native` in UPPERCASE (NEVER invent an English name that contradicts `name_native` or the holder's verified gender!).
-    4. Strict Side Filtering:
-       - If `card_side` is "Front", return empty strings "" for `address`, `address_native`, `birth_place`, `date_of_issue`.
-       - If `card_side` is "Back" and `document_type` is "Smart NIC (Backside)", return empty strings "" for `name`, `name_native`, `date_of_birth`, `sex`, `sex_native`.
-
-    Return STRICT JSON with this exact structure:
-    {
-      "document_type": "Smart NIC" | "Old NIC" | "Old NIC (Backside)" | "Old NIC (Front & Back)" | "Smart NIC (Backside)" | "Smart NIC (Front & Back)",
-      "card_side": "Front" | "Back" | "Both",
-      "id_card_no": "NIC number or Backside serial code visibly shown on card",
-      "date_of_birth": "YYYY-MM-DD",
-      "date_of_issue": "YYYY-MM-DD",
-      "sex": "Male" | "Female" | "",
-      "sex_native": "පුරුෂ" | "ස්ත්‍රී" | "",
-      "name_native": "Exact Full Name in Sinhala or Tamil Unicode as written on card (no trailing period)",
-      "name": "UPPERCASE English phonetic transliteration matching name_native exactly",
-      "other_names": "",
-      "birth_place": "Birth Place as written on card",
-      "address_native": "Exact Address in Sinhala or Tamil Unicode as written on card",
-      "address": "Address in UPPERCASE English"
-    }
-    """;
-
+    var imageDesc = new List<string> { "- Image 1: Full uploaded ID card" };
     var partsList = new List<object>
     {
         new { inline_data = new { mime_type = mimeType, data = base64Data } }
     };
-    if (rotatedRightBytes != null)
+    int imgNum = 2;
+    if (crops.RotatedBackside != null)
     {
-        partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(rotatedRightBytes) } });
+        imageDesc.Add($"- Image {imgNum++}: Upright 90°-rotated backside");
+        partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(crops.RotatedBackside) } });
     }
+    if (crops.NameStrip != null)
+    {
+        imageDesc.Add($"- Image {imgNum++}: 3x zoomed high-contrast crop of the Name (නම) field");
+        partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(crops.NameStrip) } });
+    }
+    if (crops.AddressStrip != null)
+    {
+        imageDesc.Add($"- Image {imgNum++}: 3x zoomed high-contrast crop of the Address (පදිංචිය) field");
+        partsList.Add(new { inline_data = new { mime_type = "image/jpeg", data = Convert.ToBase64String(crops.AddressStrip) } });
+    }
+
+    var prompt = $$"""
+    You are a Sri Lankan National Identity Card (NIC) forensic transcription specialist handling highly sensitive human bio-data.
+    Extract ONLY these 7 exact fields from the card with 100% Sinhala letter, spelling, and pronunciation accuracy:
+    1. Name / නම (`name_native` + `name`)
+    2. Date of Birth / උපත (`date_of_birth`)
+    3. Birth Place / උපන් ස්ථානය (`birth_place`)
+    4. Sex / ස්ත්‍රී • පුරුෂ (`sex` + `sex_native`)
+    5. ID Card No (`id_card_no`)
+    6. Date of Issue / නිකුත් කළ දිනය (`date_of_issue`)
+    7. Address / පදිංචිය (`address_native` + `address`)
+
+    Images provided:
+    {{string.Join("\n", imageDesc)}}
+
+    CRITICAL ACCURACY & SINHALA PRONUNCIATION RULES:
+    - Read EVERY Sinhala/Tamil/English character strictly from the actual ink strokes visible in the zoomed images. NEVER invent, guess, or auto-complete a town or name from nearby geography!
+    - Inspect Sinhala consonant & vowel strokes carefully: `්` al-lakuna vs full vowel, `ද` (da) vs `ත` (ta), `දු` (du) vs `තු` (tu), `ක` (ka) vs `න` (na), `ල` (la) vs `ළ` (ḷa), `න` (na) vs `ණ` (ṇa), `ම` (ma) vs `ව` (va), short `ු`/`ැ` vs long `ූ`/`ෑ`.
+    - First read `id_card_no` and verify `sex` & `date_of_birth` mathematically from the Sri Lankan NIC day-code (days 001-366 = Male / පුරුෂ, days 501-866 = Female / ස්ත්‍රී). On Old NIC backsides, the crossed-out word in `ස්ත්‍රී / පුරුෂ` is NOT the holder's sex.
+    - If a surname continues onto line 2 right below `නම` (or if `වෙනත් නම්` is crossed out), combine all name lines into full `name_native` and `name`.
+    - `name` (English UPPERCASE) MUST be a strict phonetic transliteration of `name_native` so English and Sinhala pronunciation match 100%.
+    - `address` (English UPPERCASE) MUST match `address_native` (translate `පාර` -> `ROAD`).
+    - Strict Side Filtering:
+      * If `card_side` is "Front", return "" for `address`, `address_native`, `birth_place`, `date_of_issue`.
+      * If `card_side` is "Back" and `document_type` is "Smart NIC (Backside)", return "" for `name`, `name_native`, `date_of_birth`, `sex`, `sex_native`.
+
+    Return STRICT JSON:
+    {
+      "document_type": "Smart NIC" | "Old NIC" | "Old NIC (Backside)" | "Old NIC (Front & Back)" | "Smart NIC (Backside)" | "Smart NIC (Front & Back)",
+      "card_side": "Front" | "Back" | "Both",
+      "id_card_no": "",
+      "date_of_birth": "YYYY-MM-DD",
+      "date_of_issue": "YYYY-MM-DD",
+      "sex": "Male" | "Female" | "",
+      "sex_native": "පුරුෂ" | "ස්ත්‍රී" | "",
+      "name_native": "",
+      "name": "",
+      "birth_place": "",
+      "address_native": "",
+      "address": ""
+    }
+    """;
+
     partsList.Add(new { text = prompt });
 
     var modelsToTry = new[]
@@ -592,8 +615,9 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
                 ? new
                 {
                     temperature = 0.0,
+                    mediaResolution = "MEDIA_RESOLUTION_HIGH",
                     response_mime_type = "application/json",
-                    thinkingConfig = new { thinkingLevel = "LOW" }
+                    thinkingConfig = new { thinkingLevel = "MEDIUM" }
                 }
                 : new
                 {
@@ -612,7 +636,7 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
             reqMsg.Headers.Add("x-goog-api-key", apiKey);
             reqMsg.Content = new StringContent(JsonSerializer.Serialize(requestBody), System.Text.Encoding.UTF8, "application/json");
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(28));
             using var response = await client.SendAsync(reqMsg, cts.Token);
             var bodyText = await response.Content.ReadAsStringAsync(cts.Token);
 
@@ -624,7 +648,6 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
 
             int code = (int)response.StatusCode;
             lastError = $"HTTP {code} ({modelName}): {(bodyText.Length > 180 ? bodyText[..180] : bodyText)}";
-            // Retry next model only on transient high-demand (503/429) or model unavailability (404)
             if (code != 503 && code != 429 && code != 404)
             {
                 throw new InvalidOperationException(lastError);
@@ -720,11 +743,11 @@ static async Task<FrontScanResponse> CallGeminiVisionAsync(HttpClient client, by
         result.sex_native = "";
     }
 
-    // Clean formatting (uppercase English Name/Address, remove stray trailing periods on names/birthplace)
-    result.name = (result.name ?? "").Trim().TrimEnd('.').ToUpperInvariant();
+    // Clean formatting (uppercase English Name/Address, remove stray trailing periods, normalize 'PARA' -> 'ROAD')
+    result.name = SriLankanNameProcessor.NormalizeEnglishName((result.name ?? "").Trim().TrimEnd('.'));
     result.name_native = (result.name_native ?? "").Trim().TrimEnd('.');
     result.birth_place = (result.birth_place ?? "").Trim().TrimEnd('.');
-    result.address = (result.address ?? "").Trim().ToUpperInvariant();
+    result.address = Regex.Replace((result.address ?? "").Trim().TrimEnd('.').ToUpperInvariant(), @"\bPARA\b", "ROAD");
 
     // Run deterministic NIC validator on extracted ID No & ENFORCE mathematical ground truth!
     // In Sri Lanka, a valid NIC number encodes Sex (001-366=Male, 501-866=Female) & DOB deterministically.

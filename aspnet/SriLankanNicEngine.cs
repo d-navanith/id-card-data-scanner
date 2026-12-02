@@ -163,47 +163,98 @@ public static class VisualAnalyzer
         }
     }
 
+    public record VisionCropBundle(byte[]? RotatedBackside, byte[]? NameStrip, byte[]? AddressStrip);
+
     /// <summary>
-    /// For wide side-by-side Front+Back scans (where the right-hand Old NIC backside is often rotated 90 degrees
-    /// counterclockwise), extract and rotate the right half 90 degrees clockwise so Vision AI reads it upright!
+    /// Automatically detects side-by-side Front+Back scans (rotating the right-hand Old NIC backside 90° upright)
+    /// AND generates 3x zoomed Name (නම) and Address (පදිංචිය) strips for high-precision handwritten Sinhala Vision OCR!
     /// </summary>
-    public static byte[]? TryExtractRotatedRightHalf(byte[] imageBytes)
+    public static VisionCropBundle ExtractVisionAuxiliaryCrops(byte[] imageBytes, VisualFeatures? visual)
     {
         try
         {
             using var image = Image.Load<Rgb24>(imageBytes);
-            // Side-by-side combined scans typically have aspect ratio ~1.35..1.85 with white/light gap in the center
-            if (image.Width < 500 || image.Height < 300) return null;
-            double ratio = (double)image.Width / image.Height;
-            if (ratio < 1.25 || ratio > 2.2) return null;
+            double ratio = (double)image.Width / Math.Max(1, image.Height);
 
-            // Check if there is a bright/uniform vertical divider gap near center (x: 45%..55%)
-            int xStart = (int)(image.Width * 0.45);
-            int xEnd = (int)(image.Width * 0.55);
-            int brightPixels = 0, totalPixels = 0;
-            for (int y = (int)(image.Height * 0.15); y < (int)(image.Height * 0.85); y += 3)
+            // Case 1: Side-by-side combined Front + Back scan with bright center divider
+            bool isSideBySide = false;
+            if (image.Width >= 500 && image.Height >= 300 && ratio >= 1.25 && ratio <= 2.2)
             {
-                for (int x = xStart; x < xEnd; x += 2)
+                int xStart = (int)(image.Width * 0.45);
+                int xEnd = (int)(image.Width * 0.55);
+                int brightPixels = 0, totalPixels = 0;
+                for (int y = (int)(image.Height * 0.15); y < (int)(image.Height * 0.85); y += 3)
                 {
-                    var p = image[x, y];
-                    totalPixels++;
-                    if (p.R > 225 && p.G > 225 && p.B > 225) brightPixels++;
+                    for (int x = xStart; x < xEnd; x += 2)
+                    {
+                        var p = image[x, y];
+                        totalPixels++;
+                        if (p.R > 225 && p.G > 225 && p.B > 225) brightPixels++;
+                    }
                 }
+                isSideBySide = totalPixels > 0 && (double)brightPixels / totalPixels >= 0.65;
             }
-            if (totalPixels == 0 || (double)brightPixels / totalPixels < 0.65) return null;
 
-            int halfX = image.Width / 2;
-            using var rightHalf = image.Clone(ctx =>
+            if (isSideBySide)
             {
-                ctx.Crop(new Rectangle(halfX, 0, image.Width - halfX, image.Height));
-                ctx.Rotate(RotateMode.Rotate90);
-                // Upscale 2x (up to ~1400px wide) with gentle contrast boost for faint handwritten Sinhala
-                int targetW = Math.Min(1400, rightHalfWidth(image.Height));
+                int halfX = image.Width / 2;
+                using var back = image.Clone(ctx =>
+                {
+                    ctx.Crop(new Rectangle(halfX, 0, image.Width - halfX, image.Height));
+                    ctx.Rotate(RotateMode.Rotate90);
+                });
+
+                var rotatedBytes = EncodeResized(back, Math.Min(1400, Math.Max(900, back.Width * 2)), 1.15f);
+                var nameStrip = CropAndZoomStrip(back, 0.05, 0.06, 0.90, 0.36);
+                var addrStrip = CropAndZoomStrip(back, 0.05, 0.48, 0.90, 0.86);
+                return new VisionCropBundle(rotatedBytes, nameStrip, addrStrip);
+            }
+
+            // Case 2: Standalone Old NIC Backside (warm amber parchment, no PDF417 barcode)
+            if (visual?.IsAmberParchment == true && visual.HasBottomBarcode == false && image.Width >= 300 && image.Height >= 180)
+            {
+                var nameStrip = CropAndZoomStrip(image, 0.05, 0.04, 0.92, 0.36);
+                var addrStrip = CropAndZoomStrip(image, 0.05, 0.46, 0.92, 0.88);
+                return new VisionCropBundle(null, nameStrip, addrStrip);
+            }
+
+            return new VisionCropBundle(null, null, null);
+        }
+        catch
+        {
+            return new VisionCropBundle(null, null, null);
+        }
+    }
+
+    private static byte[] EncodeResized(Image<Rgb24> src, int targetW, float contrast)
+    {
+        using var clone = src.Clone(ctx =>
+        {
+            ctx.Resize(targetW, 0, KnownResamplers.Lanczos3);
+            if (Math.Abs(contrast - 1.0f) > 0.01f) ctx.Contrast(contrast);
+        });
+        using var ms = new MemoryStream();
+        clone.SaveAsJpeg(ms);
+        return ms.ToArray();
+    }
+
+    private static byte[]? CropAndZoomStrip(Image<Rgb24> card, double x0, double y0, double x1, double y1)
+    {
+        try
+        {
+            int rx = Math.Clamp((int)(card.Width * x0), 0, card.Width - 2);
+            int ry = Math.Clamp((int)(card.Height * y0), 0, card.Height - 2);
+            int rw = Math.Clamp((int)(card.Width * (x1 - x0)), 10, card.Width - rx);
+            int rh = Math.Clamp((int)(card.Height * (y1 - y0)), 10, card.Height - ry);
+            using var strip = card.Clone(ctx =>
+            {
+                ctx.Crop(new Rectangle(rx, ry, rw, rh));
+                int targetW = Math.Min(1500, Math.Max(900, rw * 3));
                 ctx.Resize(targetW, 0, KnownResamplers.Lanczos3);
-                ctx.Contrast(1.15f);
+                ctx.Contrast(1.35f);
             });
             using var ms = new MemoryStream();
-            rightHalf.SaveAsJpeg(ms);
+            strip.SaveAsJpeg(ms);
             return ms.ToArray();
         }
         catch
@@ -211,8 +262,6 @@ public static class VisualAnalyzer
             return null;
         }
     }
-
-    private static int rightHalfWidth(int rotatedWidth) => Math.Max(900, rotatedWidth * 2);
 
     public static int HammingDistance128(ulong h1, ulong v1, ulong h2, ulong v2)
     {
