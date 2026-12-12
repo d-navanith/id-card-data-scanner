@@ -6,7 +6,7 @@
   <title>ID Card Scanner — Sri Lanka NIC OCR</title>
   <link rel="icon" type="image/png" href="/static/favicon.png" />
   <link rel="apple-touch-icon" href="/static/logo.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261212_v6" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261212_v7" />
 </head>
 <body>
   <!-- TOP HEADER BAR (Matches Mockup) -->
@@ -326,6 +326,9 @@
           <button type="button" id="titleCaseAllBtn" class="btn-neutral btn-sm" title="Capitalize the first letter of each word (e.g. Kamal Kumara, Kurunegala, Male, 156 Purwarama Road) for all rows">
             Aa Title Case All
           </button>
+          <button type="button" id="upperCaseAllBtn" class="btn-neutral btn-sm" title="Undo Title Case / Convert all rows back to ALL CAPITAL letters (e.g. KAMAL KUMARA)">
+            &#8634; AA ALL CAPS All
+          </button>
           <button type="button" id="copyAllRowsBtn" class="btn-primary-blue btn-sm">
             &#128203; Copy All Rows for Sheet
           </button>
@@ -360,13 +363,48 @@
             <tr>
               <th>No.</th>
               <th>Side / Type</th>
-              <th>Name<br /><span class="th-sub">නම</span></th>
-              <th>Date of Birth<br /><span class="th-sub">උපත</span></th>
-              <th>Birth Place<br /><span class="th-sub">උපන් ස්ථානය</span></th>
-              <th>Sex<br /><span class="th-sub">(ස්ත්‍රී / පුරුෂ)</span></th>
-              <th>ID Card No</th>
-              <th>Date of Issue<br /><span class="th-sub">නිකුත් කළ දිනය</span></th>
-              <th>Address<br /><span class="th-sub">පදිංචිය</span></th>
+              <th>
+                <div class="th-copy-wrap">
+                  <span>Name<br /><span class="th-sub">නම</span></span>
+                  <button type="button" class="btn-col-copy" onclick="copyTableColumn('name')" title="Copy entire Name column">&#128203;</button>
+                </div>
+              </th>
+              <th>
+                <div class="th-copy-wrap">
+                  <span>Date of Birth<br /><span class="th-sub">උපත</span></span>
+                  <button type="button" class="btn-col-copy" onclick="copyTableColumn('date_of_birth')" title="Copy entire Date of Birth column">&#128203;</button>
+                </div>
+              </th>
+              <th>
+                <div class="th-copy-wrap">
+                  <span>Birth Place<br /><span class="th-sub">උපන් ස්ථානය</span></span>
+                  <button type="button" class="btn-col-copy" onclick="copyTableColumn('birth_place')" title="Copy entire Birth Place column">&#128203;</button>
+                </div>
+              </th>
+              <th>
+                <div class="th-copy-wrap">
+                  <span>Sex<br /><span class="th-sub">(ස්ත්‍රී / පුරුෂ)</span></span>
+                  <button type="button" class="btn-col-copy" onclick="copyTableColumn('sex')" title="Copy entire Sex column">&#128203;</button>
+                </div>
+              </th>
+              <th>
+                <div class="th-copy-wrap">
+                  <span>ID Card No</span>
+                  <button type="button" class="btn-col-copy" onclick="copyTableColumn('id_card_no')" title="Copy entire ID Card No column">&#128203;</button>
+                </div>
+              </th>
+              <th>
+                <div class="th-copy-wrap">
+                  <span>Date of Issue<br /><span class="th-sub">නිකුත් කළ දිනය</span></span>
+                  <button type="button" class="btn-col-copy" onclick="copyTableColumn('date_of_issue')" title="Copy entire Date of Issue column">&#128203;</button>
+                </div>
+              </th>
+              <th>
+                <div class="th-copy-wrap">
+                  <span>Address<br /><span class="th-sub">පදිංචිය</span></span>
+                  <button type="button" class="btn-col-copy" onclick="copyTableColumn('address')" title="Copy entire Address column">&#128203;</button>
+                </div>
+              </th>
               <th class="th-actions">Actions</th>
             </tr>
           </thead>
@@ -426,6 +464,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=20261212_v6"></script>
+  <script src="/static/app.js?v=20261212_v7"></script>
 </body>
 </html>

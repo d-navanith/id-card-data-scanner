@@ -106,6 +106,7 @@ const rowCountLabel = document.getElementById("rowCountLabel");
 const addBlankRowBtn = document.getElementById("addBlankRowBtn");
 const mergeLastFrontBackBtn = document.getElementById("mergeLastFrontBackBtn");
 const titleCaseAllBtn = document.getElementById("titleCaseAllBtn");
+const upperCaseAllBtn = document.getElementById("upperCaseAllBtn");
 const copyAllRowsBtn = document.getElementById("copyAllRowsBtn");
 const copyAllWithHeadersBtn = document.getElementById("copyAllWithHeadersBtn");
 const downloadCsvBtn = document.getElementById("downloadCsvBtn");
@@ -1198,15 +1199,51 @@ function renderSheetTable() {
         <tr class="data-row">
           <th scope="row">${numStr}</th>
           <td><span class="verify-tag verified">${escapeHtml(sideBadgeText)}</span></td>
-          <td contenteditable="true" onblur="updateTableCell(${idx}, 'name', this.innerText)">${escapeHtml(displayName)}</td>
-          <td contenteditable="true" onblur="updateTableCell(${idx}, 'date_of_birth', this.innerText)">${escapeHtml(r.date_of_birth)}</td>
-          <td contenteditable="true" onblur="updateTableCell(${idx}, 'birth_place', this.innerText)">${escapeHtml(r.birth_place || "")}</td>
-          <td contenteditable="true" onblur="updateTableCell(${idx}, 'sex', this.innerText)">${escapeHtml(r.sex)}</td>
-          <td contenteditable="true" onblur="updateTableCell(${idx}, 'id_card_no', this.innerText)"><code>${escapeHtml(r.id_card_no)}</code></td>
-          <td contenteditable="true" onblur="updateTableCell(${idx}, 'date_of_issue', this.innerText)">${escapeHtml(r.date_of_issue || "")}</td>
-          <td contenteditable="true" onblur="updateTableCell(${idx}, 'address', this.innerText)">${escapeHtml(displayAddress)}</td>
+          <td>
+            <div class="cell-with-copy">
+              <span class="cell-val" contenteditable="true" onblur="updateTableCell(${idx}, 'name', this.innerText)">${escapeHtml(displayName)}</span>
+              <button type="button" class="btn-cell-copy" onclick="copyTableCell(${idx}, 'name')" title="Copy Name">&#128203;</button>
+            </div>
+          </td>
+          <td>
+            <div class="cell-with-copy">
+              <span class="cell-val" contenteditable="true" onblur="updateTableCell(${idx}, 'date_of_birth', this.innerText)">${escapeHtml(r.date_of_birth)}</span>
+              <button type="button" class="btn-cell-copy" onclick="copyTableCell(${idx}, 'date_of_birth')" title="Copy Date of Birth">&#128203;</button>
+            </div>
+          </td>
+          <td>
+            <div class="cell-with-copy">
+              <span class="cell-val" contenteditable="true" onblur="updateTableCell(${idx}, 'birth_place', this.innerText)">${escapeHtml(r.birth_place || "")}</span>
+              <button type="button" class="btn-cell-copy" onclick="copyTableCell(${idx}, 'birth_place')" title="Copy Birth Place">&#128203;</button>
+            </div>
+          </td>
+          <td>
+            <div class="cell-with-copy">
+              <span class="cell-val" contenteditable="true" onblur="updateTableCell(${idx}, 'sex', this.innerText)">${escapeHtml(r.sex)}</span>
+              <button type="button" class="btn-cell-copy" onclick="copyTableCell(${idx}, 'sex')" title="Copy Sex">&#128203;</button>
+            </div>
+          </td>
+          <td>
+            <div class="cell-with-copy">
+              <span class="cell-val" contenteditable="true" onblur="updateTableCell(${idx}, 'id_card_no', this.innerText)"><code>${escapeHtml(r.id_card_no)}</code></span>
+              <button type="button" class="btn-cell-copy" onclick="copyTableCell(${idx}, 'id_card_no')" title="Copy ID Card No">&#128203;</button>
+            </div>
+          </td>
+          <td>
+            <div class="cell-with-copy">
+              <span class="cell-val" contenteditable="true" onblur="updateTableCell(${idx}, 'date_of_issue', this.innerText)">${escapeHtml(r.date_of_issue || "")}</span>
+              <button type="button" class="btn-cell-copy" onclick="copyTableCell(${idx}, 'date_of_issue')" title="Copy Date of Issue">&#128203;</button>
+            </div>
+          </td>
+          <td>
+            <div class="cell-with-copy">
+              <span class="cell-val" contenteditable="true" onblur="updateTableCell(${idx}, 'address', this.innerText)">${escapeHtml(displayAddress)}</span>
+              <button type="button" class="btn-cell-copy" onclick="copyTableCell(${idx}, 'address')" title="Copy Address">&#128203;</button>
+            </div>
+          </td>
           <td class="td-actions">
             <button type="button" class="btn-table-case" onclick="formatRowTitleCase(${idx})" title="Capitalize first letter of each word (e.g. Kamal Kumara, Kurunegala, Male, 156 Purwarama Road)">Aa TITLE</button>
+            <button type="button" class="btn-table-upper" onclick="formatRowUpperCase(${idx})" title="Undo Title Case / Convert back to ALL CAPITAL letters (e.g. KAMAL KUMARA)">&#8634; AA CAPS</button>
             <button type="button" class="btn-table-copy" onclick="copySingleTableRow(${idx})">COPY ROW</button>
             <button type="button" class="btn-table-remove" onclick="removeTableRow(${idx})">REMOVE</button>
           </td>
@@ -1279,6 +1316,86 @@ if (titleCaseAllBtn) {
     showToast(`Formatted all ${state.rows.length} row(s) to Title Case!`);
   });
 }
+
+function toUpperCaseEnglish(str) {
+  if (!str) return "";
+  // Uppercase only ASCII/Latin letter runs so Sinhala/Tamil Unicode & numbers stay 100% untouched
+  return String(str).replace(/[A-Za-z]+/g, (word) => word.toUpperCase());
+}
+
+function applyUpperCaseToRowObj(r) {
+  if (!r) return;
+  if (r.name) r.name = toUpperCaseEnglish(r.name);
+  if (r.birth_place) r.birth_place = toUpperCaseEnglish(r.birth_place);
+  if (r.sex) r.sex = toUpperCaseEnglish(r.sex);
+  if (r.address) r.address = toUpperCaseEnglish(r.address);
+}
+
+window.formatRowUpperCase = function (idx) {
+  const r = state.rows[idx];
+  if (!r) return;
+  applyUpperCaseToRowObj(r);
+  renderSheetTable();
+  showToast(`Undid Title Case — Row #${idx + 1} converted to ALL CAPS.`);
+};
+
+if (upperCaseAllBtn) {
+  upperCaseAllBtn.addEventListener("click", () => {
+    if (state.rows.length === 0) {
+      showToast("No rows in the table to format yet.");
+      return;
+    }
+    state.rows.forEach((r) => applyUpperCaseToRowObj(r));
+    renderSheetTable();
+    showToast(`Converted all ${state.rows.length} row(s) back to ALL CAPS!`);
+  });
+}
+
+function getRowColumnDisplayValue(r, colKey) {
+  if (!r) return "";
+  if (colKey === "name") {
+    return r.name && r.name_native ? `${r.name} (${r.name_native})` : r.name || r.name_native || "";
+  }
+  if (colKey === "address") {
+    return r.address && r.address_native ? `${r.address} (${r.address_native})` : r.address || r.address_native || "";
+  }
+  return String(r[colKey] || "");
+}
+
+const COLUMN_LABELS = {
+  name: "Name",
+  date_of_birth: "Date of Birth",
+  birth_place: "Birth Place",
+  sex: "Sex",
+  id_card_no: "ID Card No",
+  date_of_issue: "Date of Issue",
+  address: "Address",
+};
+
+window.copyTableCell = function (idx, colKey) {
+  const r = state.rows[idx];
+  if (!r) return;
+  const val = getRowColumnDisplayValue(r, colKey).trim();
+  const label = COLUMN_LABELS[colKey] || colKey;
+  if (!val) {
+    showToast(`Row #${idx + 1} ${label} is empty.`);
+    return;
+  }
+  copyToClipboard(val, `Copied Row #${idx + 1} ${label}!`);
+};
+
+window.copyTableColumn = function (colKey) {
+  if (state.rows.length === 0) {
+    showToast("No rows in the table to copy yet.");
+    return;
+  }
+  const label = COLUMN_LABELS[colKey] || colKey;
+  const colValues = state.rows.map((r) => getRowColumnDisplayValue(r, colKey).trim());
+  copyToClipboard(
+    colValues.join("\n"),
+    `Copied entire ${label} column (${state.rows.length} row${state.rows.length === 1 ? "" : "s"})! Paste into Excel / Google Sheets.`
+  );
+};
 
 window.updateTableCell = function (idx, field, value) {
   if (!state.rows[idx]) return;
