@@ -105,6 +105,7 @@ const sheetTableBody = document.getElementById("sheetTableBody");
 const rowCountLabel = document.getElementById("rowCountLabel");
 const addBlankRowBtn = document.getElementById("addBlankRowBtn");
 const mergeLastFrontBackBtn = document.getElementById("mergeLastFrontBackBtn");
+const titleCaseAllBtn = document.getElementById("titleCaseAllBtn");
 const copyAllRowsBtn = document.getElementById("copyAllRowsBtn");
 const copyAllWithHeadersBtn = document.getElementById("copyAllWithHeadersBtn");
 const downloadCsvBtn = document.getElementById("downloadCsvBtn");
@@ -1205,6 +1206,7 @@ function renderSheetTable() {
           <td contenteditable="true" onblur="updateTableCell(${idx}, 'date_of_issue', this.innerText)">${escapeHtml(r.date_of_issue || "")}</td>
           <td contenteditable="true" onblur="updateTableCell(${idx}, 'address', this.innerText)">${escapeHtml(displayAddress)}</td>
           <td class="td-actions">
+            <button type="button" class="btn-table-case" onclick="formatRowTitleCase(${idx})" title="Capitalize first letter of each word (e.g. Kamal Kumara, Kurunegala, Male, 156 Purwarama Road)">Aa TITLE</button>
             <button type="button" class="btn-table-copy" onclick="copySingleTableRow(${idx})">COPY ROW</button>
             <button type="button" class="btn-table-remove" onclick="removeTableRow(${idx})">REMOVE</button>
           </td>
@@ -1239,6 +1241,43 @@ function renderSheetTable() {
   }
 
   sheetTableBody.innerHTML = htmlRows.join("");
+}
+
+function toTitleCaseEnglish(str) {
+  if (!str) return "";
+  // Capitalize the first letter of each Latin word while keeping Sinhala/Tamil Unicode & numbers untouched
+  return String(str).replace(/[A-Za-z]+/g, (word) => {
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  });
+}
+
+function applyTitleCaseToRowObj(r) {
+  if (!r) return;
+  if (r.name) r.name = toTitleCaseEnglish(r.name);
+  if (r.birth_place) r.birth_place = toTitleCaseEnglish(r.birth_place);
+  if (r.sex) r.sex = toTitleCaseEnglish(r.sex);
+  if (r.address) r.address = toTitleCaseEnglish(r.address);
+  // Note: id_card_no, date_of_birth, date_of_issue, name_native, and address_native are preserved as-is!
+}
+
+window.formatRowTitleCase = function (idx) {
+  const r = state.rows[idx];
+  if (!r) return;
+  applyTitleCaseToRowObj(r);
+  renderSheetTable();
+  showToast(`Formatted Row #${idx + 1} to Title Case (e.g. Kamal Kumara).`);
+};
+
+if (titleCaseAllBtn) {
+  titleCaseAllBtn.addEventListener("click", () => {
+    if (state.rows.length === 0) {
+      showToast("No rows in the table to format yet.");
+      return;
+    }
+    state.rows.forEach((r) => applyTitleCaseToRowObj(r));
+    renderSheetTable();
+    showToast(`Formatted all ${state.rows.length} row(s) to Title Case!`);
+  });
 }
 
 window.updateTableCell = function (idx, field, value) {

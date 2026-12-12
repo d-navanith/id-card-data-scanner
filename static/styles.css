@@ -1237,6 +1237,24 @@ tbody td {
 }
 
 /* Mockup Pill Buttons inside Table Actions column: Blue COPY ROW + Red REMOVE */
+.btn-table-case {
+  background: var(--brand-teal);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 0.28rem 0.72rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  margin-right: 0.3rem;
+  min-height: 28px;
+}
+
+.btn-table-case:hover {
+  background: var(--brand-teal-dark);
+}
+
 .btn-table-copy {
   background: var(--blue-btn);
   color: #ffffff;
