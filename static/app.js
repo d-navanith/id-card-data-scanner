@@ -1174,6 +1174,49 @@ if (mergeLastFrontBackBtn) {
   });
 }
 
+function formatCombinedField(primary, nativeVal) {
+  const p = String(primary || "").trim();
+  const n = String(nativeVal || "").trim();
+  if (!p) return n;
+  if (!n) return p;
+  if (p === n || p.includes(`(${n})`) || p.includes(n)) {
+    return p;
+  }
+  return `${p} (${n})`;
+}
+
+function splitCombinedField(rawValue, existingNative) {
+  let cleaned = String(rawValue || "").replace(/\s+/g, " ").trim();
+  const prevNative = String(existingNative || "").trim();
+
+  // If the exact existing native text appears in trailing parentheses (even repeated), peel it off cleanly
+  if (prevNative) {
+    const parenNative = `(${prevNative})`;
+    let peeled = false;
+    while (cleaned.endsWith(parenNative)) {
+      cleaned = cleaned.slice(0, -parenNative.length).trim();
+      peeled = true;
+    }
+    if (peeled) {
+      return { primary: cleaned, native: prevNative };
+    }
+  }
+
+  // Otherwise check for a trailing parenthesized Sinhala/Tamil native segment
+  const m = cleaned.match(/^(.*?)\s*\(([^()]*[\u0D80-\u0DFF\u0B80-\u0BFF][^()]*)\)\s*$/);
+  if (m) {
+    return { primary: m[1].trim(), native: m[2].trim() };
+  }
+
+  // Purely Sinhala/Tamil entry (no English letters)
+  if (/[\u0D80-\u0DFF\u0B80-\u0BFF]/.test(cleaned) && !/[A-Za-z]/.test(cleaned)) {
+    return { primary: "", native: cleaned };
+  }
+
+  // Purely English (or user manually removed the native part)
+  return { primary: cleaned, native: "" };
+}
+
 function renderSheetTable() {
   rowCountLabel.textContent = String(state.rows.length);
 
@@ -1184,14 +1227,8 @@ function renderSheetTable() {
     const numStr = String(idx + 1).padStart(2, "0") + ".";
     const r = state.rows[idx];
     if (r) {
-      const displayName =
-        r.name && r.name_native
-          ? `${r.name} (${r.name_native})`
-          : r.name || r.name_native || "";
-      const displayAddress =
-        r.address && r.address_native
-          ? `${r.address} (${r.address_native})`
-          : r.address || r.address_native || "";
+      const displayName = formatCombinedField(r.name, r.name_native);
+      const displayAddress = formatCombinedField(r.address, r.address_native);
       const sideBadgeText =
         r.side === "Both" ? "Front & Back" : r.side === "Back" ? "Backside" : r.side || "Front";
 
@@ -1290,10 +1327,18 @@ function toTitleCaseEnglish(str) {
 
 function applyTitleCaseToRowObj(r) {
   if (!r) return;
-  if (r.name) r.name = toTitleCaseEnglish(r.name);
+  if (r.name) {
+    const splitName = splitCombinedField(r.name, r.name_native);
+    r.name = toTitleCaseEnglish(splitName.primary);
+    if (splitName.native) r.name_native = splitName.native;
+  }
   if (r.birth_place) r.birth_place = toTitleCaseEnglish(r.birth_place);
   if (r.sex) r.sex = toTitleCaseEnglish(r.sex);
-  if (r.address) r.address = toTitleCaseEnglish(r.address);
+  if (r.address) {
+    const splitAddr = splitCombinedField(r.address, r.address_native);
+    r.address = toTitleCaseEnglish(splitAddr.primary);
+    if (splitAddr.native) r.address_native = splitAddr.native;
+  }
   // Note: id_card_no, date_of_birth, date_of_issue, name_native, and address_native are preserved as-is!
 }
 
@@ -1325,10 +1370,18 @@ function toUpperCaseEnglish(str) {
 
 function applyUpperCaseToRowObj(r) {
   if (!r) return;
-  if (r.name) r.name = toUpperCaseEnglish(r.name);
+  if (r.name) {
+    const splitName = splitCombinedField(r.name, r.name_native);
+    r.name = toUpperCaseEnglish(splitName.primary);
+    if (splitName.native) r.name_native = splitName.native;
+  }
   if (r.birth_place) r.birth_place = toUpperCaseEnglish(r.birth_place);
   if (r.sex) r.sex = toUpperCaseEnglish(r.sex);
-  if (r.address) r.address = toUpperCaseEnglish(r.address);
+  if (r.address) {
+    const splitAddr = splitCombinedField(r.address, r.address_native);
+    r.address = toUpperCaseEnglish(splitAddr.primary);
+    if (splitAddr.native) r.address_native = splitAddr.native;
+  }
 }
 
 window.formatRowUpperCase = function (idx) {
@@ -1354,10 +1407,10 @@ if (upperCaseAllBtn) {
 function getRowColumnDisplayValue(r, colKey) {
   if (!r) return "";
   if (colKey === "name") {
-    return r.name && r.name_native ? `${r.name} (${r.name_native})` : r.name || r.name_native || "";
+    return formatCombinedField(r.name, r.name_native);
   }
   if (colKey === "address") {
-    return r.address && r.address_native ? `${r.address} (${r.address_native})` : r.address || r.address_native || "";
+    return formatCombinedField(r.address, r.address_native);
   }
   return String(r[colKey] || "");
 }
@@ -1398,8 +1451,22 @@ window.copyTableColumn = function (colKey) {
 };
 
 window.updateTableCell = function (idx, field, value) {
-  if (!state.rows[idx]) return;
-  state.rows[idx][field] = String(value || "").trim();
+  const r = state.rows[idx];
+  if (!r) return;
+  const cleaned = String(value || "").trim();
+  if (field === "name") {
+    const split = splitCombinedField(cleaned, r.name_native);
+    r.name = split.primary;
+    r.name_native = split.native;
+    return;
+  }
+  if (field === "address") {
+    const split = splitCombinedField(cleaned, r.address_native);
+    r.address = split.primary;
+    r.address_native = split.native;
+    return;
+  }
+  r[field] = cleaned;
 };
 
 window.copySingleTableRow = function (idx) {
